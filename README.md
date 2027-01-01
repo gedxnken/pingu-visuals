@@ -27,6 +27,3 @@ Lyrics: Songtexte von lrclib.net, laufender Song aus der Spotify-App. Unter Wind
 Cover: Bild aus der Spotify-App. Liefert sie keins, sucht die Mod nach Künstler und Titel im iTunes-Katalog von Apple.
 
 Texture und Sound Styles: Die Auswahl landet als eigenes Pack in `resourcepacks/Pingu Styles`. Den Ordner nicht von Hand ändern, er wird bei jeder Änderung neu geschrieben.
-
-Survival-Version: `survival/` enthält Freecam, das Schlagen durch Pflanzen und den Auto-Schildbruch. Beides gehört nicht in die normale Jar, auf HugoSMP ist
-Freecam verboten. Alles geht nur in der eigenen Welt oder mit OP. `gradle build` baut die normale Version.
