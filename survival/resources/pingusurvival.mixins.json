@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "de.gedxnken.styles.survival",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["CameraAccessor", "CameraMixin", "ClientActionMixin", "CrosshairMixin", "EntityLookMixin", "GameRendererHandMixin", "InputAccessor", "KeyboardInputMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

@@ -1,0 +1,97 @@
+{
+ "targets": {
+  "swap": {}
+ },
+ "passes": [
+  {
+   "vertex_shader": "minecraft:core/screenquad",
+   "fragment_shader": "gedxnkenstyles:post/outline_across",
+   "inputs": [
+    {
+     "sampler_name": "In",
+     "target": "minecraft:entity_outline"
+    }
+   ],
+   "output": "swap",
+   "uniforms": {
+    "OutlineConfig": [
+     {
+      "name": "Thickness",
+      "type": "float",
+      "value": 4.0
+     },
+     {
+      "name": "Glow",
+      "type": "float",
+      "value": 0.8
+     },
+     {
+      "name": "Fill",
+      "type": "float",
+      "value": 0.0
+     },
+     {
+      "name": "Reach",
+      "type": "float",
+      "value": 19.0
+     },
+     {
+      "name": "Strength",
+      "type": "float",
+      "value": 1.0
+     },
+     {
+      "name": "Softness",
+      "type": "float",
+      "value": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "vertex_shader": "minecraft:core/screenquad",
+   "fragment_shader": "gedxnkenstyles:post/outline_down",
+   "inputs": [
+    {
+     "sampler_name": "In",
+     "target": "swap"
+    }
+   ],
+   "output": "minecraft:entity_outline",
+   "uniforms": {
+    "OutlineConfig": [
+     {
+      "name": "Thickness",
+      "type": "float",
+      "value": 4.0
+     },
+     {
+      "name": "Glow",
+      "type": "float",
+      "value": 0.8
+     },
+     {
+      "name": "Fill",
+      "type": "float",
+      "value": 0.0
+     },
+     {
+      "name": "Reach",
+      "type": "float",
+      "value": 19.0
+     },
+     {
+      "name": "Strength",
+      "type": "float",
+      "value": 1.0
+     },
+     {
+      "name": "Softness",
+      "type": "float",
+      "value": 1.0
+     }
+    ]
+   }
+  }
+ ]
+}
