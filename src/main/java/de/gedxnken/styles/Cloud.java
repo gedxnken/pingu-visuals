@@ -7,20 +7,24 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import java.security.GeneralSecurityException;
+import java.security.Signature;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HexFormat;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.session.Session;
+import net.minecraft.network.encryption.PlayerKeyPair;
+import net.minecraft.network.encryption.PlayerPublicKey;
 
 /** Spricht mit dem kleinen Server aus dem Ordner server. Alles hier läuft im Hintergrund, nie im Spiel selbst. */
 final class Cloud {
@@ -91,25 +95,43 @@ final class Cloud {
 		}
 	}
 
-	/** Wie beim Beitreten eines Servers: Mojang bestätigt, wer wir sind. Das Zugangstoken von Minecraft geht dabei nur zu Mojang. */
+	/**
+	 * Mojang gibt jedem Spieler einen Schlüssel für signierten Chat. Damit unterschreiben wir eine Zufallszahl vom Server. Der geheime Teil des
+	 * Schlüssels und das Zugangstoken bleiben auf dem PC.
+	 */
 	private static String login() throws IOException, InterruptedException {
 		if (token != null && System.currentTimeMillis() < tokenEnds) {
 			return token;
 		}
 
-		Session session = MinecraftClient.getInstance().getSession();
-		String nonce = send("GET", "/v1/challenge", null, null).get("nonce").getAsString();
+		MinecraftClient client = MinecraftClient.getInstance();
+		UUID player = client.getSession().getUuidOrNull();
+		JsonObject me = new JsonObject();
 
 		try {
-			String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(("pingu-visuals:" + nonce).getBytes(StandardCharsets.UTF_8)));
-			MinecraftClient.getInstance().getApiServices().comp_837().joinServer(session.getUuidOrNull(), session.getAccessToken(), hash);
-		} catch (NoSuchAlgorithmException | com.mojang.authlib.exceptions.AuthenticationException e) {
-			throw new IOException("Mojang hat die Anmeldung abgelehnt", e);
+			PlayerKeyPair keys = client.getProfileKeys().fetchKeyPair().get(20, TimeUnit.SECONDS).orElse(null);
+
+			if (keys == null || player == null) {
+				throw new IOException("Kein Schlüssel von Mojang, vielleicht schaltet eine andere Mod signierten Chat ab");
+			}
+
+			String nonce = send("GET", "/v1/challenge", null, null).get("nonce").getAsString();
+			String id = player.toString().replace("-", "");
+			PlayerPublicKey.PublicKeyData data = keys.comp_742().comp_767();
+			Signature proof = Signature.getInstance("SHA256withRSA");
+			proof.initSign(keys.comp_741());
+			proof.update(("pingu-visuals:" + nonce + ":" + id).getBytes(StandardCharsets.UTF_8));
+			Base64.Encoder base64 = Base64.getEncoder();
+			me.addProperty("nonce", nonce);
+			me.addProperty("id", id);
+			me.addProperty("key", base64.encodeToString(data.comp_770().getEncoded()));
+			me.addProperty("expires", data.comp_769().toEpochMilli());
+			me.addProperty("signature", base64.encodeToString(data.comp_771()));
+			me.addProperty("proof", base64.encodeToString(proof.sign()));
+		} catch (GeneralSecurityException | ExecutionException | TimeoutException e) {
+			throw new IOException("Schlüssel von Mojang nicht benutzbar", e);
 		}
 
-		JsonObject me = new JsonObject();
-		me.addProperty("name", session.getUsername());
-		me.addProperty("nonce", nonce);
 		token = send("POST", "/v1/login", me, null).get("token").getAsString();
 		tokenEnds = System.currentTimeMillis() + Duration.ofHours(20).toMillis();
 		return token;

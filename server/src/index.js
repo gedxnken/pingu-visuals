@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { clean } from "./look.js";
+import { MOJANG_KEYS } from "./mojang.js";
 
-const MOJANG = "https://sessionserver.mojang.com";
 const TOKEN_MS = 24 * 60 * 60 * 1000;
 const NONCE_MS = 2 * 60 * 1000;
 /** Wer so lange nicht mehr da war, wird gelöscht. */
@@ -9,6 +9,7 @@ const KEEP_MS = 90 * 24 * 60 * 60 * 1000;
 const MAX_IDS = 60;
 const MAX_BODY = 6000;
 const UUID = /^[0-9a-f]{32}$/;
+const RSA = "RSASSA-PKCS1-v1_5";
 const encoder = new TextEncoder();
 
 /** Die Anfragen landen alle in einem Objekt, für ein paar hundert Spieler reicht das locker. */
@@ -28,7 +29,7 @@ const hex = (bytes) => [...new Uint8Array(bytes)].map((byte) => byte.toString(16
 export class Wardrobe extends DurableObject {
 	constructor(ctx, env) {
 		super(ctx, env);
-		this.mojang = env.MOJANG_URL || MOJANG;
+		this.mojang = env.MOJANG_KEYS ? [env.MOJANG_KEYS] : MOJANG_KEYS;
 		this.sql = ctx.storage.sql;
 		this.sql.exec("CREATE TABLE IF NOT EXISTS looks (id TEXT PRIMARY KEY, look TEXT NOT NULL, seen INTEGER NOT NULL)");
 		/** Nur im Speicher und nur für das Bremsen von Spam. */
@@ -60,8 +61,6 @@ export class Wardrobe extends DurableObject {
 		switch (path) {
 			case "GET /":
 				return new Response("Pingu Visuals");
-			case "GET /v1/health":
-				return this.limited(`health ${ip}`, 6) || this.health();
 			case "GET /v1/challenge":
 				return this.limited(`login ${ip}`, 20) || json({ nonce: await this.seal(`n.${hex(crypto.getRandomValues(new Uint8Array(12)))}`, NONCE_MS) });
 			case "POST /v1/login":
@@ -92,34 +91,38 @@ export class Wardrobe extends DurableObject {
 		return count > most ? json({ error: "slow down" }, 429) : null;
 	}
 
-	/** Lässt Mojang Anfragen von hier durch? 204 heißt ja: Diesen Login gibt es nicht. */
-	async health() {
-		const answer = await this.joined("pingu", "0");
-		return json({ ok: answer.status === 204 || answer.status === 200, mojang: answer.status });
-	}
-
-	joined(name, server) {
-		return fetch(`${this.mojang}/session/minecraft/hasJoined?username=${encodeURIComponent(name)}&serverId=${server}`, { headers: { "user-agent": "PinguVisuals" } });
-	}
-
+	/**
+	 * Jeder Spieler bekommt von Mojang einen Schlüssel für signierten Chat, und Mojang unterschreibt, zu welcher UUID er gehört. Wer damit unsere
+	 * Zufallszahl unterschreibt, ist dieser Spieler. Der Server muss dafür nirgends nachfragen.
+	 */
 	async login(data) {
-		const name = data?.name;
-		const nonce = data?.nonce;
+		const { nonce, id, key, expires, signature, proof } = data || {};
 
-		if (typeof name !== "string" || !/^\w{2,16}$/.test(name) || typeof nonce !== "string" || !(await this.open(nonce))?.startsWith("n.")) {
+		if (![nonce, id, key, signature, proof].every((value) => typeof value === "string") || !UUID.test(id) || !Number.isSafeInteger(expires) || !(await this.open(nonce))?.startsWith("n.")) {
 			return json({ error: "bad login" }, 400);
 		}
 
-		// Der Hash gehört nur zu dieser Mod, ein fremder Server kann ihn nicht für sich ausnutzen.
-		const server = hex(await crypto.subtle.digest("SHA-1", encoder.encode(`pingu-visuals:${nonce}`)));
-		const answer = await this.joined(name, server);
-
-		if (answer.status !== 200) {
-			return answer.status === 204 ? json({ error: "not joined" }, 403) : json({ error: "mojang", status: answer.status }, 502);
+		if (expires < Date.now()) {
+			return json({ error: "expired" }, 403);
 		}
 
-		const profile = await answer.json();
-		return UUID.test(profile?.id) ? json({ token: await this.seal(`p.${profile.id}`, TOKEN_MS), id: profile.id }) : json({ error: "mojang" }, 502);
+		try {
+			const encoded = bytes(key);
+			// So setzt auch das Spiel zusammen, was Mojang unterschreibt: UUID, Ablaufzeit, Schlüssel.
+			const signed = new Uint8Array(24 + encoded.length);
+			signed.set(id.match(/../g).map((pair) => parseInt(pair, 16)));
+			new DataView(signed.buffer).setBigUint64(16, BigInt(expires));
+			signed.set(encoded, 24);
+			const genuine = await Promise.all(this.mojang.map((mojang) => verify(bytes(mojang), "SHA-1", bytes(signature), signed)));
+
+			if (!genuine.includes(true) || !(await verify(encoded, "SHA-256", bytes(proof), encoder.encode(`pingu-visuals:${nonce}:${id}`)))) {
+				return json({ error: "not you" }, 403);
+			}
+		} catch {
+			return json({ error: "bad login" }, 400);
+		}
+
+		return json({ token: await this.seal(`p.${id}`, TOKEN_MS), id });
 	}
 
 	async player(request) {
@@ -174,10 +177,16 @@ export class Wardrobe extends DurableObject {
 			return null;
 		}
 
-		const bytes = Uint8Array.from(signature.match(/../g), (pair) => parseInt(pair, 16));
+		const seal = Uint8Array.from(signature.match(/../g), (pair) => parseInt(pair, 16));
 		const split = content.lastIndexOf(".");
-		return (await crypto.subtle.verify("HMAC", this.key, bytes, encoder.encode(content))) && Number(content.slice(split + 1)) > Date.now() ? content.slice(0, split) : null;
+		return (await crypto.subtle.verify("HMAC", this.key, seal, encoder.encode(content))) && Number(content.slice(split + 1)) > Date.now() ? content.slice(0, split) : null;
 	}
+}
+
+const bytes = (base64) => Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
+
+async function verify(key, hash, signature, content) {
+	return crypto.subtle.verify(RSA, await crypto.subtle.importKey("spki", key, { name: RSA, hash }, false, ["verify"]), signature, content);
 }
 
 async function body(request) {
