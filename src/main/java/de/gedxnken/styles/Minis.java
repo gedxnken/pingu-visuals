@@ -3,9 +3,9 @@ package de.gedxnken.styles;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.util.Identifier;
 import org.joml.Matrix4f;
@@ -32,28 +32,34 @@ public final class Minis {
 
 	/** Gehört an diesen Arm von diesem Spieler eine Figur? */
 	public static boolean wanted(int player, boolean right) {
-		StyleConfig config = StyleConfig.get();
-		MinecraftClient client = MinecraftClient.getInstance();
-		return config.enabled && config.minis && client.player != null && client.player.getId() == player && !client.player.isInvisible() && (config.miniSide == 2 || config.miniSide == (right ? 1 : 0));
+		StyleConfig config = Wardrobe.config(player);
+		PlayerEntity wearer = Wardrobe.player(player);
+		return config != null && wearer != null && config.enabled && config.minis && !wearer.isInvisible() && (config.miniSide == 2 || config.miniSide == (right ? 1 : 0));
 	}
 
-	public static boolean shoulder() {
+	static boolean shoulder() {
 		return StyleConfig.get().miniPlace == 1;
 	}
 
+	public static boolean shoulder(int player) {
+		StyleConfig config = Wardrobe.config(player);
+		return config != null && config.miniPlace == 1;
+	}
+
 	/** matrices liegt schon im Gelenk des Arms oder am Hals des Körpers, y zeigt wie bei allen Modellen nach unten. */
-	public static void submit(MatrixStack matrices, OrderedRenderCommandQueue queue, boolean right, int light) {
-		StyleConfig config = StyleConfig.get();
+	public static void submit(int player, MatrixStack matrices, OrderedRenderCommandQueue queue, boolean right, int light) {
+		StyleConfig config = Wardrobe.config(player);
 		double brightness = 0.4 + 0.6 * Math.max(light >> 4 & 15, light >> 20 & 15) / 15;
 		double time = System.currentTimeMillis() % 1_000_000 / 1000.0;
-		boolean sitting = shoulder();
+		boolean sitting = shoulder(player);
 
 		if (config.miniModel > 0) {
-			queue.submitCustom(matrices, Draw.SOLID, (entry, consumer) -> figure((x, y, z, argb) -> consumer.vertex(x, y, z).color(argb), entry.getPositionMatrix(), config.miniModel - 1, sitting, right, brightness, time));
+			queue.submitCustom(matrices, Draw.SOLID, (entry, consumer) -> StyleConfig.as(config,
+					() -> figure((x, y, z, argb) -> consumer.vertex(x, y, z).color(argb), entry.getPositionMatrix(), config.miniModel - 1, sitting, right, brightness, time)));
 			return;
 		}
 
-		SkinTextures textures = Skins.textures(config.miniSkin);
+		SkinTextures textures = Skins.textures(config.miniSkin, Wardrobe.player(player));
 
 		if (textures == null) {
 			return;
@@ -61,7 +67,7 @@ public final class Minis {
 
 		Identifier skin = textures.comp_1626().comp_3627();
 		boolean slim = textures.comp_1629().name().equals("SLIM");
-		queue.submitCustom(matrices, Draw.skin(skin), (entry, consumer) -> skin(new Mesh() {
+		queue.submitCustom(matrices, Draw.skin(skin), (entry, consumer) -> StyleConfig.as(config, () -> skin(new Mesh() {
 			@Override
 			public void add(float x, float y, float z, int argb) {
 				add(x, y, z, argb, 0, 0);
@@ -71,7 +77,7 @@ public final class Minis {
 			public void add(float x, float y, float z, int argb, float u, float v) {
 				consumer.vertex(x, y, z).texture(u, v).color(argb);
 			}
-		}, entry.getPositionMatrix(), sitting, right, slim, brightness, time));
+		}, entry.getPositionMatrix(), sitting, right, slim, brightness, time)));
 	}
 
 	/** Aufrecht stehendes Achsenkreuz: y nach oben, der Spieler schaut nach -z. */

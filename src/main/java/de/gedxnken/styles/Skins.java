@@ -18,6 +18,7 @@ import javax.imageio.ImageIO;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.entity.player.SkinTextures;
@@ -71,8 +72,18 @@ final class Skins {
 		return source.startsWith(FILE) ? loaded(source.substring(FILE.length())) : null;
 	}
 
+	/** Name des Spielers hinter der Auswahl oder null, wenn es der eigene Skin oder eine Datei ist. */
+	static String player(String source) {
+		return source.startsWith(NAME) && validName(source.substring(NAME.length())) ? source.substring(NAME.length()) : null;
+	}
+
 	/** Bild und Armbreite zur Auswahl, null solange es keinen Spieler gibt. */
 	static SkinTextures textures(String source) {
+		return textures(source, MinecraftClient.getInstance().player);
+	}
+
+	/** Ohne Auswahl gilt der Skin von wearer. */
+	static SkinTextures textures(String source, AbstractClientPlayerEntity wearer) {
 		MinecraftClient client = MinecraftClient.getInstance();
 		ProfileComponent profile = profile(source);
 
@@ -80,7 +91,7 @@ final class Skins {
 			return client.getPlayerSkinCache().get(profile).getTextures();
 		}
 
-		return client.player == null ? null : client.player.getSkin();
+		return wearer == null ? null : wearer.getSkin();
 	}
 
 	private static ProfileComponent loaded(String file) {

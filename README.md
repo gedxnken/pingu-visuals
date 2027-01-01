@@ -27,3 +27,7 @@ Lyrics: Songtexte von lrclib.net, laufender Song aus der Spotify-App. Unter Wind
 Cover: Bild aus der Spotify-App. Liefert sie keins, sucht die Mod nach Künstler und Titel im iTunes-Katalog von Apple.
 
 Texture und Sound Styles: Die Auswahl landet als eigenes Pack in `resourcepacks/Pingu Styles`. Den Ordner nicht von Hand ändern, er wird bei jeder Änderung neu geschrieben.
+
+Cosmetics online: Damit andere mit der Mod die eigenen Cosmetics sehen, gibt es den kleinen Server in `server/` (Cloudflare Worker mit Durable Object). Er speichert
+nur die Minecraft-UUID und die Auswahl, 90 Tage nach dem letzten Lebenszeichen ist beides weg. Wer jemand ist, bestätigt Mojang. Die Adresse steht in
+`src/main/resources/assets/gedxnkenstyles/cloud.txt`; ist die Datei leer, bleibt alles auf dem eigenen PC. Hochladen: in `server/` `npm install` und `npx wrangler deploy`.

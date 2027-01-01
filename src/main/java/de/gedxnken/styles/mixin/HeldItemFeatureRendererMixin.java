@@ -32,14 +32,14 @@ public abstract class HeldItemFeatureRendererMixin {
 
 		matrices.push();
 
-		if (!Minis.shoulder() && ((HeldItemFeatureRenderer<?, ?>) (Object) this).getContextModel() instanceof ModelWithArms<?> model) {
+		if (!Minis.shoulder(player.id) && ((HeldItemFeatureRenderer<?, ?>) (Object) this).getContextModel() instanceof ModelWithArms<?> model) {
 			@SuppressWarnings("unchecked")
 			ModelWithArms<ArmedEntityRenderState> arms = (ModelWithArms<ArmedEntityRenderState>) model;
 			arms.setArmAngle(state, arm, matrices);
-			Minis.submit(matrices, queue, right, light);
-		} else if (Minis.shoulder() && ((HeldItemFeatureRenderer<?, ?>) (Object) this).getContextModel() instanceof BipedEntityModel<?> model) {
+			Minis.submit(player.id, matrices, queue, right, light);
+		} else if (Minis.shoulder(player.id) && ((HeldItemFeatureRenderer<?, ?>) (Object) this).getContextModel() instanceof BipedEntityModel<?> model) {
 			model.body.applyTransform(matrices);
-			Minis.submit(matrices, queue, right, light);
+			Minis.submit(player.id, matrices, queue, right, light);
 		}
 
 		matrices.pop();

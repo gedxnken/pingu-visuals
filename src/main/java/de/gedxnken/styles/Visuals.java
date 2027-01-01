@@ -186,6 +186,22 @@ final class Visuals {
 			if (shown && config.orbs) {
 				StyleConfig.with("orbs", () -> orbs(buffer, pos.x - camera.x, pos.y - camera.y, pos.z - camera.z, time));
 			}
+
+			Wardrobe.others(wearer -> {
+				Vec3d feet = wearer.player().getLerpedPos(tick);
+
+				if (wearer.player().isInvisible()) {
+					return;
+				}
+
+				if (StyleConfig.get().trail) {
+					StyleConfig.with("trail", () -> trail(buffer, camera, wearer.motion().trail, feet, now));
+				}
+
+				if (StyleConfig.get().orbs) {
+					StyleConfig.with("orbs", () -> orbs(buffer, feet.x - camera.x, feet.y - camera.y, feet.z - camera.z, time));
+				}
+			});
 		});
 	}
 

@@ -148,7 +148,7 @@ public final class Heads {
 
 	/** Kopf zu einem Namen. Beim eigenen zählt, was im Menü gewählt ist. */
 	private static ProfileComponent profile(String name) {
-		ProfileComponent chosen = name.equals(own()) ? Skins.profile(StyleConfig.get().headSkin) : null;
+		ProfileComponent chosen = name.equals(own()) ? Skins.profile(StyleConfig.get().headSkin) : Skins.profile(Wardrobe.head(name));
 		return chosen == null ? KNOWN.get(name) : chosen;
 	}
 

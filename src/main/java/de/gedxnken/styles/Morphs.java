@@ -7,11 +7,10 @@ import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 
-/** Eigene Figuren anstelle des eigenen Spielermodells, nur auf dem eigenen Bildschirm. */
+/** Eigene Figuren anstelle des Spielermodells. */
 public final class Morphs {
 	static final String MODULE = "morph";
 	private static final int WHITE = 0xF7F6F2;
@@ -71,21 +70,19 @@ public final class Morphs {
 	/** Solange das Spiel die Figur im Inventar zeichnet. */
 	public static boolean inMenu;
 
-	private static double air;
-	private static long lastFrame;
-
 	private Morphs() {
 	}
 
 	/** Ob das normale Modell dieses Wesens unsichtbar bleibt. */
 	public static boolean replaces(int entityId) {
-		PlayerEntity player = MinecraftClient.getInstance().player;
-		return player != null && player.getId() == entityId && active(player);
+		StyleConfig config = Wardrobe.config(entityId);
+		PlayerEntity player = Wardrobe.player(entityId);
+		return config != null && player != null && active(player, config);
 	}
 
-	private static boolean active(PlayerEntity player) {
-		StyleConfig config = StyleConfig.get();
-		return config.enabled && config.morph && !player.isInvisible() && !player.isSpectator() && !player.isSleeping();
+	private static boolean active(PlayerEntity player, StyleConfig config) {
+		// Bei anderen entscheidet auch, wer zuschaut: Im Kampf will man vielleicht ihre Rüstung sehen.
+		return config.enabled && config.morph && (config == StyleConfig.own() || StyleConfig.own().onlineMorphs) && !player.isInvisible() && !player.isSpectator() && !player.isSleeping();
 	}
 
 	/** Dieselbe Figur im Inventar und in anderen Fenstern; sie schaut dort zur Maus. */
@@ -93,36 +90,45 @@ public final class Morphs {
 		Pose pose = new Pose(state.limbSwingAnimationProgress, Math.min(1, state.limbSwingAmplitude), -Math.toRadians(state.relativeHeadYaw), Math.toRadians(state.pitch), 0,
 				false, 0, System.currentTimeMillis() % 1_000_000 / 1000.0);
 		Matrix4f place = new Matrix4f().rotateY((float) -Math.toRadians(state.bodyYaw));
-		int model = StyleConfig.get().morphModel;
+		StyleConfig config = Wardrobe.config(state.id);
+
+		if (config == null) {
+			return;
+		}
+
 		queue.submitCustom(matrices, Draw.SOLID, (entry, vertices) -> {
 			Matrix4f all = new Matrix4f(entry.getPositionMatrix()).mul(place);
-			mesh((x, y, z, argb) -> vertices.vertex(x, y, z).color(argb), all, model, pose, 1);
+			StyleConfig.as(config, () -> mesh((x, y, z, argb) -> vertices.vertex(x, y, z).color(argb), all, config.morphModel, pose, 1));
 		});
 	}
 
 	static void render(Vec3d camera) {
 		inMenu = false;
-		MinecraftClient client = MinecraftClient.getInstance();
-		PlayerEntity player = client.player;
+		Wardrobe.each(wearer -> render(wearer, camera));
+	}
 
-		if (player == null || !active(player) || client.options.getPerspective().isFirstPerson()) {
+	private static void render(Wearer wearer, Vec3d camera) {
+		MinecraftClient client = MinecraftClient.getInstance();
+		PlayerEntity player = wearer.player();
+		Motion motion = wearer.motion();
+
+		if (!active(player, wearer.config()) || wearer.inside()) {
 			return;
 		}
 
 		float tick = client.getRenderTickCounter().getTickProgress(false);
 		long now = System.currentTimeMillis();
-		double seconds = Math.min(0.1, (now - lastFrame) / 1000.0);
-		lastFrame = now;
-		air += ((player.isOnGround() ? 0 : 1) - air) * (1 - Math.exp(-seconds * 12));
+		double seconds = Math.min(0.1, (now - motion.airFrame) / 1000.0);
+		motion.airFrame = now;
+		motion.air += ((player.isOnGround() ? 0 : 1) - motion.air) * (1 - Math.exp(-seconds * 12));
 		Vec3d pos = player.getLerpedPos(tick);
 		Matrix4f place = new Matrix4f().translate((float) (pos.x - camera.x), (float) (pos.y - camera.y), (float) (pos.z - camera.z))
 				.mul(Wings.body(player, tick)).rotateY((float) Math.PI);
 		double turn = Math.toRadians(player.headYaw - player.bodyYaw);
 		turn -= Math.PI * 2 * Math.round(turn / Math.PI / 2);
 		Pose pose = new Pose(player.limbAnimator.getAnimationProgress(tick), Math.min(1, player.limbAnimator.getAmplitude(tick)),
-				-turn, Math.toRadians(player.getPitch(tick)), player.getHandSwingProgress(tick), player.isInSneakingPose(), air, now % 1_000_000 / 1000.0);
-		BlockPos block = client.gameRenderer.getCamera().getBlockPos();
-		double brightness = 0.35 + 0.65 * Math.min(15, client.world.getLightLevel(block)) / 15;
+				-turn, Math.toRadians(player.getPitch(tick)), player.getHandSwingProgress(tick), player.isInSneakingPose(), motion.air, now % 1_000_000 / 1000.0);
+		double brightness = 0.35 + 0.65 * wearer.light();
 		Draw.paint(Draw.SOLID, mesh -> mesh(mesh, place, StyleConfig.get().morphModel, pose, brightness));
 	}
 

@@ -99,6 +99,7 @@ record MenuEntry(String category, String name, String description, String keywor
 			case "Totem-Partikel" -> "burst";
 			case "Backbling" -> "backpack";
 			case "Minis" -> "user";
+			case "Cosmetics online" -> "globe";
 			case "Flügel" -> "wing";
 			case "Elytra-Flügel" -> "wings";
 			case "Laufspur" -> "trail";
@@ -335,6 +336,10 @@ record MenuEntry(String category, String name, String description, String keywor
 					c.backbling = v;
 					c.wings &= !v;
 				}, tune("backbling.size", "Größe", "Wie groß das Modell ist", 60, 160));
+		toggle(list, "Spieler", "Cosmetics online", "Andere mit Pingu Visuals sehen deine Cosmetics und du ihre", "sync teilen freunde multiplayer cloud server privat privacy datenschutz share friends", () -> c.online, v -> c.online = v,
+				option("Meine zeigen", "Lädt UUID und Auswahl hoch, aus löscht beides wieder", () -> c.onlineShare, v -> c.onlineShare = v),
+				option("Die von anderen sehen", "Fragt den Server nach Spielern in deiner Nähe", () -> c.onlineOthers, v -> c.onlineOthers = v),
+				option("Ihre Verwandlungen", "Aus: Andere behalten Skin und Rüstung", () -> c.onlineMorphs, v -> c.onlineMorphs = v));
 		toggle(list, "Spieler", "Minis", "Kleine Figuren an deinen Armen oder auf der Schulter, zu sehen mit F5", "mini me minime figur pet begleiter schulter arm haustier klein", () -> c.minis, v -> c.minis = v,
 				new MenuEntry("", "Platz", "Wo sie sitzen", "", new Choice(Minis.PLACES, () -> c.miniPlace, v -> c.miniPlace = v)),
 				new MenuEntry("", "Seite", "An welchem Arm", "", new Choice(Minis.SIDES, () -> c.miniSide, v -> c.miniSide = v)),

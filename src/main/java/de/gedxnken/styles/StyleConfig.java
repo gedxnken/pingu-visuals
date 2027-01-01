@@ -298,6 +298,14 @@ public final class StyleConfig {
 	public int codeStyle = 0;
 	public int skyShape = 0;
 	public boolean pauseName = true;
+	/** Cosmetics mit anderen teilen, siehe Wardrobe. */
+	public boolean online = true;
+	public boolean onlineShare = true;
+	public boolean onlineOthers = true;
+	public boolean onlineMorphs = true;
+	/** Was der Server zuletzt bekommen hat und wann. */
+	public String sharedLook = "";
+	public long sharedAt = 0;
 	/** Wohin das Menü gezogen wurde, vom Platz in der Mitte aus. */
 	public int menuX = 0;
 	public int menuY = 0;
@@ -321,8 +329,35 @@ public final class StyleConfig {
 	private static StyleConfig instance = new StyleConfig();
 	private static String module;
 
+	/** Einstellungen eines anderen Spielers, solange seine Cosmetics gezeichnet werden. Gilt nur in dem Thread, der zeichnet. */
+	private static volatile StyleConfig worn;
+	private static Thread wearing;
+
 	public static StyleConfig get() {
+		return worn != null && Thread.currentThread() == wearing ? worn : instance;
+	}
+
+	/** Immer die eigenen Einstellungen. */
+	static StyleConfig own() {
 		return instance;
+	}
+
+	/** In run gelten diese Einstellungen statt der eigenen. */
+	static void as(StyleConfig config, Runnable run) {
+		if (config == get()) {
+			run.run();
+			return;
+		}
+
+		StyleConfig before = worn;
+		wearing = Thread.currentThread();
+		worn = config == instance ? null : config;
+
+		try {
+			run.run();
+		} finally {
+			worn = before;
+		}
 	}
 
 	public static void load() {
@@ -502,6 +537,7 @@ public final class StyleConfig {
 
 		instance.recent = instance.recent == null ? new java.util.ArrayList<>() : instance.recent;
 		instance.renames = instance.renames == null ? new java.util.ArrayList<>() : instance.renames;
+		instance.sharedLook = instance.sharedLook == null ? "" : instance.sharedLook;
 		instance.codeStyle = Math.floorMod(instance.codeStyle, 2);
 		instance.skyShape = Math.floorMod(instance.skyShape, SkyWall.SHAPES.length);
 		instance.zoomFactor = Math.max(2, Math.min(10, instance.zoomFactor));
@@ -572,6 +608,10 @@ public final class StyleConfig {
 	}
 
 	public void save() {
+		if (this != instance) {
+			return;
+		}
+
 		version = VERSION;
 		try {
 			Files.createDirectories(DIR);
@@ -601,7 +641,7 @@ public final class StyleConfig {
 
 	/** Dieselbe für das Modul, das gerade gezeichnet wird. */
 	static double tuned(String property) {
-		return module == null ? 1 : instance.tune(module + "." + property);
+		return module == null ? 1 : get().tune(module + "." + property);
 	}
 
 	/** So weit rutscht das Feuer vor dem Bildschirm nach unten. */

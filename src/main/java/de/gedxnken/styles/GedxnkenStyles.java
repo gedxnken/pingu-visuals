@@ -270,9 +270,11 @@ public final class GedxnkenStyles implements ClientModInitializer {
 			Opponents.clear();
 			Tps.clear();
 			Purse.clear();
+			Wardrobe.clear();
 			return;
 		}
 
+		Wardrobe.tick(client);
 		ElytraFirst.tick(client);
 		LagWatch.tick();
 		Outline.tick(client);

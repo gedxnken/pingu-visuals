@@ -6,7 +6,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.Vec3d;
 
-/** Leuchtende Auren um den eigenen Spieler. Koordinaten sind relativ zur Kamera, y = 0 an den Füßen. */
+/** Leuchtende Auren um einen Spieler. Koordinaten sind relativ zur Kamera, y = 0 an den Füßen. */
 final class Aura {
 	static final String[] NAMES = {"Flammen", "Blitze", "Wirbel", "Runen", "Frost"};
 	private static final int RUNES = 3;
@@ -15,13 +15,16 @@ final class Aura {
 	}
 
 	static void render(Vec3d camera) {
+		Wardrobe.each(wearer -> render(wearer, camera));
+	}
+
+	private static void render(Wearer wearer, Vec3d camera) {
 		MinecraftClient client = MinecraftClient.getInstance();
-		PlayerEntity player = client.player;
+		PlayerEntity player = wearer.player();
 		StyleConfig config = StyleConfig.get();
 
 		// In der Ego-Sicht stünde man mitten im Effekt; nur der Kreis am Boden stört dort nicht.
-		if (player == null || !config.aura || player.isInvisible()
-				|| client.options.getPerspective().isFirstPerson() && config.auraModel != RUNES) {
+		if (!config.aura || player.isInvisible() || wearer.inside() && config.auraModel != RUNES) {
 			return;
 		}
 

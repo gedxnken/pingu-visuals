@@ -1,0 +1,12 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "pingu-visuals",
+	"main": "src/index.js",
+	"compatibility_date": "2026-09-01",
+	"workers_dev": true,
+	"preview_urls": false,
+	// Keine Protokolle: Wer wann welche Cosmetics abfragt, geht niemanden etwas an.
+	"observability": { "enabled": false },
+	"durable_objects": { "bindings": [{ "name": "WARDROBE", "class_name": "Wardrobe" }] },
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Wardrobe"] }]
+}

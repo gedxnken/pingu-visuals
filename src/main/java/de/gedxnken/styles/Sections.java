@@ -25,7 +25,7 @@ final class Sections {
 					{"Hitboxen", "Hitbox Spieler", "Hitbox Crystals", "Hitbox Mobs", "Hitbox Items", "Hitbox Sonstige"}}),
 			new Plan("Spieler", "user", "Name, Flügel, Aura, Effekte beim Laufen", new String[][] {
 					{"Namen", "Animierter Name", "Kopf neben dem Namen", "Whois"},
-					{"Am Körper", "Umrandung", "Aura", "Halo", "Flügel", "Elytra-Flügel", "Backbling", "Minis", "Verwandlung"},
+					{"Am Körper", "Umrandung", "Aura", "Halo", "Flügel", "Elytra-Flügel", "Backbling", "Minis", "Verwandlung", "Cosmetics online"},
 					{"Beim Bewegen", "Laufspur", "Orbs", "Sprungkreise", "Block-Welle", "Landewelle"}}),
 			new Plan("Himmel und Welt", "moon", "Himmel, Blöcke, Items am Boden, Regen", new String[][] {
 					{"Himmel", "Eigener Himmel", "Polarlichter", "Sternschnuppen", "Ringplanet"},

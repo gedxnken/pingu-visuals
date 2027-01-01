@@ -4,12 +4,11 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-/** Flügel auf dem eigenen Rücken und besondere anstelle der Elytra, zu sehen mit F5. */
+/** Flügel auf dem Rücken und besondere anstelle der Elytra, zu sehen mit F5. */
 public final class Wings {
 	static final String PLAIN = "wings";
 	static final String SPECIAL = "elytraWings";
@@ -18,13 +17,6 @@ public final class Wings {
 	private static final EquipmentSlot CHEST = Enum.valueOf(EquipmentSlot.class, "CHEST");
 
 	private static final long BUILD_MS = 16;
-
-	private static WingBuilder built;
-	private static WingModels.Model builtModel;
-	private static long lastFrame;
-	private static double open = 0.8;
-	private static double power;
-	private static double phase;
 
 	private Wings() {
 	}
@@ -58,18 +50,21 @@ public final class Wings {
 
 	/** Ob die normale Elytra an diesem Wesen wegbleibt. */
 	public static boolean replacesElytra(int entityId) {
-		StyleConfig config = StyleConfig.get();
-		PlayerEntity player = MinecraftClient.getInstance().player;
-		return config.enabled && config.elytraWings && player != null && player.getId() == entityId;
+		StyleConfig config = Wardrobe.config(entityId);
+		return config != null && config.enabled && config.elytraWings;
 	}
 
 	static void render(Vec3d camera) {
-		MinecraftClient client = MinecraftClient.getInstance();
-		PlayerEntity player = client.player;
-		StyleConfig config = StyleConfig.get();
+		Wardrobe.each(wearer -> render(wearer, camera));
+	}
 
-		if (player == null || !config.wings && !config.elytraWings || client.options.getPerspective().isFirstPerson()
-				|| player.isInvisible() || player.isSleeping() || player.isSpectator()) {
+	private static void render(Wearer wearer, Vec3d camera) {
+		MinecraftClient client = MinecraftClient.getInstance();
+		PlayerEntity player = wearer.player();
+		StyleConfig config = StyleConfig.get();
+		Motion motion = wearer.motion();
+
+		if (!config.wings && !config.elytraWings || wearer.inside() || player.isInvisible() || player.isSleeping() || player.isSpectator()) {
 			return;
 		}
 
@@ -84,18 +79,17 @@ public final class Wings {
 		String module = elytra ? SPECIAL : PLAIN;
 		WingModels.Model model = selected(module);
 		boolean gliding = player.isGliding();
-		BlockPos block = client.gameRenderer.getCamera().getBlockPos();
-		double brightness = 0.40 + 0.60 * Math.min(15, client.world.getLightLevel(block)) / 15;
+		double brightness = 0.40 + 0.60 * wearer.light();
 		Matrix4f back = back(player, camera, tick, gliding);
 		long now = System.currentTimeMillis();
 
 		// Die Form entsteht höchstens 60-mal pro Sekunde neu, dazwischen folgt sie nur dem Körper. Das schont die FPS.
-		if (built == null || builtModel != model || now - lastFrame >= BUILD_MS) {
-			built = build(new Matrix4f(), brightness, pose(player, model, module, gliding, now), model, module);
-			builtModel = model;
+		if (motion.built == null || motion.builtModel != model || now - motion.wingFrame >= BUILD_MS) {
+			motion.built = build(new Matrix4f(), brightness, pose(wearer, model, module, gliding, now), model, module);
+			motion.builtModel = model;
 		}
 
-		WingBuilder wings = built;
+		WingBuilder wings = motion.built;
 		// Alles ist relativ zur Kamera, sie steht also im Ursprung.
 		Vector3f eye = new Matrix4f(back).invert().transformPosition(new Vector3f());
 		Draw.paintTextured(Draw.WING, mesh -> wings.playSolid(placed(mesh, back), eye));
@@ -119,11 +113,13 @@ public final class Wings {
 	}
 
 	/** Haltung nach dem, was der Spieler gerade macht, mit weichen Übergängen. */
-	private static WingBuilder.Pose pose(PlayerEntity player, WingModels.Model model, String module, boolean gliding,
+	private static WingBuilder.Pose pose(Wearer wearer, WingModels.Model model, String module, boolean gliding,
 			long now) {
-		double seconds = Math.max(0, Math.min(0.1, (now - lastFrame) / 1000.0));
-		lastFrame = now;
-		Vec3d velocity = player.getVelocity();
+		PlayerEntity player = wearer.player();
+		Motion motion = wearer.motion();
+		double seconds = Math.max(0, Math.min(0.1, (now - motion.wingFrame) / 1000.0));
+		motion.wingFrame = now;
+		Vec3d velocity = wearer.velocity();
 		double goal = 0.72;
 		double effort = 0.34;
 		double rate = 1.7;
@@ -147,12 +143,12 @@ public final class Wings {
 		}
 
 		double soft = 1 - Math.exp(-seconds * 7);
-		open += (goal - open) * soft;
-		power += (effort - power) * soft;
-		phase += seconds * rate * model.beat() * StyleConfig.get().tune(module + ".speed");
-		double swing = power * model.swing() * StyleConfig.get().tune(module + ".flap");
-		return new WingBuilder.Pose(open * StyleConfig.get().tune(module + ".spread"), Math.sin(phase) * swing,
-				Math.sin(phase - 1.1) * swing, gliding, now % 1_000_000 / 1000.0);
+		motion.open += (goal - motion.open) * soft;
+		motion.power += (effort - motion.power) * soft;
+		motion.phase += seconds * rate * model.beat() * StyleConfig.get().tune(module + ".speed");
+		double swing = motion.power * model.swing() * StyleConfig.get().tune(module + ".flap");
+		return new WingBuilder.Pose(motion.open * StyleConfig.get().tune(module + ".spread"), Math.sin(motion.phase) * swing,
+				Math.sin(motion.phase - 1.1) * swing, gliding, now % 1_000_000 / 1000.0);
 	}
 
 	/** Mitte zwischen den Schulterblättern, dreht sich mit dem Körper wie das Spielermodell. */

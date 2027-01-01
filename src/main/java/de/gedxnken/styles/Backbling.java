@@ -2,7 +2,6 @@ package de.gedxnken.styles;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 
@@ -21,11 +20,14 @@ final class Backbling {
 	}
 
 	static void render(Vec3d camera) {
-		MinecraftClient client = MinecraftClient.getInstance();
-		PlayerEntity player = client.player;
+		Wardrobe.each(wearer -> render(wearer, camera));
+	}
 
-		if (player == null || !StyleConfig.get().backbling || client.options.getPerspective().isFirstPerson()
-				|| player.isInvisible() || player.isGliding() || player.isSleeping()) {
+	private static void render(Wearer wearer, Vec3d camera) {
+		MinecraftClient client = MinecraftClient.getInstance();
+		PlayerEntity player = wearer.player();
+
+		if (!StyleConfig.get().backbling || wearer.inside() || player.isInvisible() || player.isGliding() || player.isSleeping()) {
 			return;
 		}
 
@@ -34,8 +36,7 @@ final class Backbling {
 		float turn = player.bodyYaw - player.lastBodyYaw;
 		turn -= 360 * Math.round(turn / 360);
 		float yaw = player.lastBodyYaw + turn * tick;
-		BlockPos block = client.gameRenderer.getCamera().getBlockPos();
-		double brightness = 0.35 + 0.65 * Math.min(15, client.world.getLightLevel(block)) / 15;
+		double brightness = 0.35 + 0.65 * wearer.light();
 
 		Matrix4f matrix = new Matrix4f().translate((float) (pos.x - camera.x), (float) (pos.y - camera.y),
 				(float) (pos.z - camera.z));

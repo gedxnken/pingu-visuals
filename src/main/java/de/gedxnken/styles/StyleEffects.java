@@ -73,13 +73,15 @@ final class StyleEffects {
 				}
 			});
 
-			// In der Ego-Sicht säße der Halo genau in der Kamera.
-			if (config.halo && !client.options.getPerspective().isFirstPerson() && !client.player.isInvisible()) {
-				Vec3d pos = client.player.getLerpedPos(tick);
-				double bob = Math.sin(now % 100_000 / 500.0) * 0.02;
-				StyleConfig.with("halo", () -> halo(buffer, pos.x - camera.x,
-						pos.y - camera.y + client.player.getHeight() + 0.28 + bob, pos.z - camera.z));
-			}
+			Wardrobe.each(wearer -> {
+				// In der Ego-Sicht säße der Halo genau in der Kamera.
+				if (StyleConfig.get().halo && !wearer.inside() && !wearer.player().isInvisible()) {
+					Vec3d pos = wearer.player().getLerpedPos(tick);
+					double bob = Math.sin(now % 100_000 / 500.0) * 0.02;
+					StyleConfig.with("halo", () -> halo(buffer, pos.x - camera.x,
+							pos.y - camera.y + wearer.player().getHeight() + 0.28 + bob, pos.z - camera.z));
+				}
+			});
 		});
 	}
 
