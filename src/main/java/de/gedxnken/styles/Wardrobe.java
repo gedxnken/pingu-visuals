@@ -25,7 +25,9 @@ public final class Wardrobe {
 	private static final long ASK_MS = 4000;
 	/** So alt darf ein Look werden, bevor neu gefragt wird. */
 	private static final long FRESH_MS = 60_000;
-	private static final long SHARE_MS = 6000;
+	/** Bei allen, die etwas teilen, öfter, damit eine neue Verwandlung nicht erst nach einer Minute ankommt. */
+	private static final long WEARER_MS = 10_000;
+	private static final long SHARE_MS = 1500;
 	/** Auch ohne Änderung ab und zu melden, sonst löscht der Server den Look irgendwann. */
 	private static final long AGAIN_MS = 7L * 24 * 60 * 60 * 1000;
 	private static final long FIRST_WAIT = 30_000;
@@ -169,7 +171,7 @@ public final class Wardrobe {
 			Known known = KNOWN.get(id);
 
 			// Nur echte Accounts, Figuren vom Server haben andere Nummern.
-			if (player != client.player && id.version() == 4 && (known == null || now - known.time > FRESH_MS) && wanted.size() < BATCH) {
+			if (player != client.player && id.version() == 4 && (known == null || now - known.time > (known.look == null ? FRESH_MS : WEARER_MS)) && wanted.size() < BATCH) {
 				wanted.add(id);
 			}
 		}
@@ -201,9 +203,21 @@ public final class Wardrobe {
 
 				wait = FIRST_WAIT;
 				KNOWN.values().removeIf(known -> System.currentTimeMillis() - known.time > 10 * FRESH_MS);
-				wanted.forEach(id -> KNOWN.put(id, new Known(looks.get(id), System.currentTimeMillis())));
+				wanted.forEach(id -> {
+					Known before = KNOWN.put(id, new Known(looks.get(id), System.currentTimeMillis()));
+					String summary = summary(looks.get(id));
+
+					// Fürs Log: So sieht man, was von jemandem wirklich ankommt.
+					if (!summary.equals(summary(before == null ? null : before.look))) {
+						GedxnkenStyles.LOGGER.info("Cosmetics: {}", id + " " + summary);
+					}
+				});
 			});
 		});
+	}
+
+	private static String summary(StyleConfig look) {
+		return look == null ? "keine" : SharedLook.pack(look).get("on") + (look.morph ? " Figur " + look.morphModel : "");
 	}
 
 	/** Meldet die eigene Auswahl, wenn sie sich geändert hat und eine Weile so bleibt. */
