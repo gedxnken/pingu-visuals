@@ -296,8 +296,8 @@ public final class StyleConfig {
 	public java.util.ArrayList<String> recent = new java.util.ArrayList<>();
 	/** Gemerkte Texte aus dem Rename-Editor. */
 	public java.util.ArrayList<String> renames = new java.util.ArrayList<>();
-	/** 0 nur &0 bis &f, 1 auch &x mit genauen Farben. */
-	public int codeStyle = 0;
+	/** Farbcodes auch als &x mit genauen Farben, sonst nur &0 bis &f. */
+	public boolean exactCodes = true;
 	public int skyShape = 0;
 	public boolean pauseName = true;
 	/** Cosmetics mit anderen teilen, siehe Wardrobe. */
@@ -540,7 +540,6 @@ public final class StyleConfig {
 		instance.recent = instance.recent == null ? new java.util.ArrayList<>() : instance.recent;
 		instance.renames = instance.renames == null ? new java.util.ArrayList<>() : instance.renames;
 		instance.sharedLook = instance.sharedLook == null ? "" : instance.sharedLook;
-		instance.codeStyle = Math.floorMod(instance.codeStyle, 2);
 		instance.skyShape = Math.floorMod(instance.skyShape, SkyWall.SHAPES.length);
 		instance.zoomFactor = Math.max(2, Math.min(10, instance.zoomFactor));
 

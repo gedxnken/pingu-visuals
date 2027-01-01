@@ -40,10 +40,10 @@ final class ColorCodes extends Fine {
 			preset("Deutschland", "8c6"), preset("Neon", "abd"), preset("Türkis", "3b"), preset("Lila", "5d"), preset("Blut", "4c"), preset("Zitrone", "ef"),
 			mix("Disco", "c6eabd"), mix("Zuckerstange", "cf"), mix("Biene", "e8"), mix("Schach", "f8"), mix("Blitz", "ef"), mix("Feuer und Eis", "cb"), mix("Kaugummi", "db"), mix("Matrix", "a2")};
 	/** Weiche Verläufe mit genauen Farben, nur für die Schreibweise &x. */
-	private static final Blend[] SOFT = {soft("Glut", 0xFF2A00, 0xFF8A00, 0xFFE25A), soft("Ozean weich", 0x1446FF, 0x14B4FF, 0x5CFFE6), soft("Gold weich", 0xFF9A00, 0xFFD000, 0xFFF3A8),
-			soft("Galaxie weich", 0x6A11FF, 0xC04DFF, 0xFF7AD9), soft("Regenbogen weich", 0xFF4D4D, 0xFFB52E, 0xF6FF4D, 0x4DFF7A, 0x4DD2FF, 0x8A5CFF, 0xFF5CC8), soft("Wald weich", 0x0E8A2E, 0x4FD84A, 0xC6FF7A),
-			soft("Eis weich", 0xFFFFFF, 0xA8ECFF, 0x4FB8FF), soft("Abendrot weich", 0xFF3D7F, 0xFF7A45, 0xFFC94D), soft("Bonbon weich", 0xFF8AD8, 0xFFFFFF, 0x8AD8FF), soft("Gift weich", 0xB6FF00, 0x2BFF6E, 0x00B894),
-			soft("Silber weich", 0x7C8794, 0xFFFFFF, 0x9AA5B1), soft("Pingu weich", 0x21E6FF, 0x7C6BFF, 0xFFB23E)};
+	private static final Blend[] SOFT = {soft("Glut", 0xFF2A00, 0xFF8A00, 0xFFE25A), soft("Ozean", 0x1446FF, 0x14B4FF, 0x5CFFE6), soft("Gold", 0xFF9A00, 0xFFD000, 0xFFF3A8),
+			soft("Galaxie", 0x6A11FF, 0xC04DFF, 0xFF7AD9), soft("Regenbogen", 0xFF4D4D, 0xFFB52E, 0xF6FF4D, 0x4DFF7A, 0x4DD2FF, 0x8A5CFF, 0xFF5CC8), soft("Wald", 0x0E8A2E, 0x4FD84A, 0xC6FF7A),
+			soft("Eis", 0xFFFFFF, 0xA8ECFF, 0x4FB8FF), soft("Abendrot", 0xFF3D7F, 0xFF7A45, 0xFFC94D), soft("Bonbon", 0xFF8AD8, 0xFFFFFF, 0x8AD8FF), soft("Gift", 0xB6FF00, 0x2BFF6E, 0x00B894),
+			soft("Silber", 0x7C8794, 0xFFFFFF, 0x9AA5B1), soft("Pingu", 0x21E6FF, 0x7C6BFF, 0xFFB23E)};
 
 	private static Blend preset(String name, String codes) {
 		return new Blend(name, false, false, colors(codes));
@@ -62,16 +62,30 @@ final class ColorCodes extends Fine {
 	}
 
 	private static boolean exact() {
-		return StyleConfig.get().codeStyle == 1;
+		return StyleConfig.get().exactCodes;
 	}
 
-	/** Die weichen stehen vorn, sobald der Server sie versteht. */
+	/** Mit genauen Farben laufen auch die einfachen Übergänge weich; was es schon fein abgestimmt gibt, steht nicht doppelt da. */
+	private static final Blend[] SMOOTH = smooth();
+
+	private static Blend[] smooth() {
+		List<Blend> all = new ArrayList<>(List.of(SOFT));
+
+		for (Blend one : PRESETS) {
+			if (all.stream().noneMatch(other -> other.name.equals(one.name))) {
+				all.add(new Blend(one.name, one.repeat, !one.repeat, one.colors));
+			}
+		}
+
+		return all.toArray(Blend[]::new);
+	}
+
 	private static Blend blend(int i) {
-		return !exact() ? PRESETS[i] : i < SOFT.length ? SOFT[i] : PRESETS[i - SOFT.length];
+		return exact() ? SMOOTH[i] : PRESETS[i];
 	}
 
 	private static int blends() {
-		return PRESETS.length + (exact() ? SOFT.length : 0);
+		return exact() ? SMOOTH.length : PRESETS.length;
 	}
 
 	/** So kommt eine Farbe auf dem Server an. */
@@ -334,17 +348,29 @@ final class ColorCodes extends Fine {
 		}
 	}
 
+	/** Bei /rename zählen die Farbcodes mit, bei /sign ist nur der Chat die Grenze. */
 	private int space() {
-		return Colored.COMMAND - mode.command.length() - 2;
+		return mode == Mode.RENAME ? mode.limit : Colored.COMMAND - mode.command.length() - 2;
 	}
 
-	private static int style() {
-		return exact() ? Colored.LONG : Colored.LEGACY;
+	private String fittedFor;
+	private String fitted;
+
+	/** Der Text mit Codes, so nah am Gewünschten wie der Platz es zulässt, oder null. */
+	private String code() {
+		String wanted = mode + " " + exact() + " " + text().cells;
+
+		if (!wanted.equals(fittedFor)) {
+			fittedFor = wanted;
+			fitted = text().fit(exact(), space());
+		}
+
+		return fitted;
 	}
 
-	/** Der fertige Befehl ohne Schrägstrich. Ist ein Verlauf zu lang, bekommen mehrere Buchstaben dieselbe Farbe. */
+	/** Der fertige Befehl ohne Schrägstrich. */
 	private String command() {
-		return mode.command + " " + text().code(style(), Math.max(1, text().step(style(), space())));
+		return mode.command + " " + code();
 	}
 
 	@Override
@@ -359,8 +385,9 @@ final class ColorCodes extends Fine {
 			Theme.write(context, textRenderer, Controls.fit(Lang.t(mode.hint), bodyWidth() - 70), left + PAD + 9, fieldY() + 6, Theme.muted());
 		}
 
-		String count = text().cells.size() + " / " + mode.limit;
-		Theme.write(context, textRenderer, count, bodyRight() - 7 - textRenderer.getWidth(count), fieldY() + 6, text().cells.size() >= mode.limit ? 0xFFFFB04D : Theme.muted());
+		int used = mode == Mode.RENAME && code() != null ? code().length() : text().cells.size();
+		String count = used + " / " + mode.limit;
+		Theme.write(context, textRenderer, count, bodyRight() - 7 - textRenderer.getWidth(count), fieldY() + 6, code() == null || text().cells.size() >= mode.limit ? 0xFFFFB04D : Theme.muted());
 		preview(context);
 		content = pickerY() + picker.total() + 6 - (bodyTop() - (int) scroll);
 		scroll = Math.max(0, Math.min(scroll, content - (bodyBottom() - bodyTop())));
@@ -422,7 +449,7 @@ final class ColorCodes extends Fine {
 
 		Ui.rounded(context, start, y, bodyRight(), y + 26, 5, 0xFF5A2DB8);
 		Ui.rounded(context, start + 1, y + 1, bodyRight() - 1, y + 25, 4, 0xFF120616);
-		letters(context, text(), start + 9, y + 9, bodyRight() - 8);
+		letters(context, code() == null ? text() : Colored.read(code()), start + 9, y + 9, bodyRight() - 8);
 	}
 
 	private void letters(DrawContext context, Colored text, int x, int y, int end) {
@@ -675,7 +702,7 @@ final class ColorCodes extends Fine {
 	}
 
 	private boolean ready() {
-		return !text().text().isBlank() && text().step(style(), space()) > 0;
+		return !text().text().isBlank() && code() != null;
 	}
 
 	private void buttons(DrawContext context) {
@@ -686,15 +713,15 @@ final class ColorCodes extends Fine {
 		plain(context, Lang.t(fresh ? "Kopiert" : "Kopieren"), copyX(), y, copyWidth(), false, ready);
 		plain(context, Lang.t("In den Chat"), chatX(), y, chatWidth(), ready(), ready());
 		int x = left + PAD + styleWidth() + 9;
-		int step = text().step(style(), space());
+		boolean close = code() != null && !text().same(Colored.read(code()), exact());
 		String note = over(left + PAD, y, styleWidth(), BAR) ? Lang.t(exact() ? "Klick für die einfachen Farben, die gehen überall" : "Klick für genaue Farben, falls der Server &x kennt") : text().cells.isEmpty() ? Lang.t("Tipp oben einen Text ein")
-				: step == 0 ? Lang.t("Zu viele Codes, der Befehl ist zu lang") : step > 1 ? Lang.t("Übergang in Schritten, damit der Befehl passt") : command().length() + 1 + " / " + Colored.COMMAND + " " + Lang.t("Zeichen im Befehl");
+				: code() == null ? Lang.t("Zu viele Codes, der Befehl ist zu lang") : close ? Lang.t("Weniger Farben, damit es passt. Kürzerer Name, feinerer Übergang") : command().length() + 1 + " / " + Colored.COMMAND + " " + Lang.t("Zeichen im Befehl");
 
 		if (copyX() - x - 6 < 30) {
 			return;
 		}
 
-		Theme.write(context, textRenderer, Controls.fit(note, copyX() - x - 6), x, y + 6, step == 0 && !text().cells.isEmpty() ? 0xFFFF6B5E : Theme.muted());
+		Theme.write(context, textRenderer, Controls.fit(note, copyX() - x - 6), x, y + 6, code() == null ? 0xFFFF6B5E : Theme.muted());
 	}
 
 	private void plain(DrawContext context, String label, int x, int y, int w, boolean strong, boolean usable) {
@@ -801,7 +828,7 @@ final class ColorCodes extends Fine {
 
 	private boolean button() {
 		if (over(left + PAD, buttonY(), styleWidth(), BAR)) {
-			StyleConfig.get().codeStyle = exact() ? 0 : 1;
+			StyleConfig.get().exactCodes = !exact();
 			StyleConfig.get().save();
 		} else if (ready() && over(copyX(), buttonY(), copyWidth(), BAR)) {
 			MinecraftClient.getInstance().keyboard.setClipboard("/" + command());

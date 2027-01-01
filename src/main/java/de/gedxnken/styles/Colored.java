@@ -17,6 +17,8 @@ final class Colored {
 	/** So lang darf ein Befehl im Chat sein, mit dem Schrägstrich am Anfang. */
 	static final int COMMAND = 256;
 	static final int NONE = -1;
+	/** Durchgestrichen und unterstrichen, die sieht man auch auf Leerzeichen. */
+	private static final int LINES = 0b01100;
 
 	/** rgb ist NONE, solange keine Farbe gewählt ist. formats: je Bit ein Zeichen aus FORMATS. */
 	record Cell(char letter, int rgb, int formats) {
@@ -170,15 +172,138 @@ final class Colored {
 		return code.toString();
 	}
 
-	/** Kleinste Schrittweite, mit der der Befehl kurz genug wird, oder 0, wenn es gar nicht passt. */
-	int step(int style, int space) {
-		for (int step = 1; step <= Math.max(1, cells.size()); step++) {
-			if (code(style, step).length() <= space) {
-				return step;
+	/** Ein Stück des fertigen Codes: ab from gilt die Farbe rgb, davor steht das Stück before. */
+	private record Part(int from, int rgb, double error, Part before) {
+	}
+
+	/**
+	 * Schreibt den Text mit höchstens space Zeichen und trifft die Farben dabei so genau wie möglich.
+	 * Genaue Farben kosten 14 Zeichen, einfache 2; welche Mischung am besten aussieht, wird durchgerechnet.
+	 * Formatierungen bleiben immer erhalten. Passt es gar nicht, kommt null zurück.
+	 */
+	String fit(boolean exact, int space) {
+		int count = cells.size();
+		Part[][] best = new Part[count + 1][space + 1];
+		best[0][0] = new Part(0, NONE, 0, null);
+
+		for (int from = 0; from < count; from++) {
+			double[] misses = new double[ColorCodes.COLORS.length];
+			double red = 0;
+			double green = 0;
+			double blue = 0;
+			double squares = 0;
+			int colored = 0;
+			int plain = 0;
+			int formats = 0;
+
+			for (int to = from + 1; to <= count; to++) {
+				Cell cell = cells.get(to - 1);
+				boolean gap = cell.letter == ' ' && (cell.formats & LINES) == (formats & LINES);
+
+				if (!gap) {
+					if ((formats & ~cell.formats) != 0) {
+						// Eine Formatierung geht nur mit einer neuen Farbe wieder aus.
+						break;
+					}
+
+					formats = cell.formats;
+
+					if (cell.rgb == NONE) {
+						plain++;
+					} else {
+						int r = cell.rgb >> 16 & 255;
+						int g = cell.rgb >> 8 & 255;
+						int b = cell.rgb & 255;
+						colored++;
+						red += r;
+						green += g;
+						blue += b;
+						squares += r * r * 0.3 + g * g * 0.59 + b * b * 0.11;
+
+						for (int i = 0; i < misses.length; i++) {
+							misses[i] += distance(cell.rgb, ColorCodes.COLORS[i]);
+						}
+					}
+
+					if (colored > 0 && plain > 0) {
+						break;
+					}
+				}
+
+				int marks = 2 * Integer.bitCount(formats);
+
+				if (colored == 0) {
+					put(best, from, to, NONE, 0, (from == 0 ? 0 : 2) + marks, space);
+					continue;
+				}
+
+				int simple = 0;
+
+				for (int i = 1; i < misses.length; i++) {
+					simple = misses[i] < misses[simple] ? i : simple;
+				}
+
+				put(best, from, to, ColorCodes.COLORS[simple], misses[simple], 2 + marks, space);
+
+				if (exact) {
+					int rgb = (int) Math.round(red / colored) << 16 | (int) Math.round(green / colored) << 8 | (int) Math.round(blue / colored);
+					double error = squares - (red * red * 0.3 + green * green * 0.59 + blue * blue * 0.11) / colored;
+					put(best, from, to, rgb, Math.max(0, error), 14 + marks, space);
+				}
 			}
 		}
 
-		return 0;
+		Part end = null;
+
+		for (Part one : best[count]) {
+			end = one != null && (end == null || one.error < end.error - 0.5) ? one : end;
+		}
+
+		if (end == null) {
+			return null;
+		}
+
+		Colored result = new Colored();
+		result.cells.addAll(cells);
+		int stop = count;
+
+		for (Part one = end; one.before != null; one = one.before) {
+			result.color(one.from, stop, one.rgb);
+			stop = one.from;
+		}
+
+		return result.code(LONG, 1);
+	}
+
+	/** Buchstaben zählen selbst auch zum Platz. Bei gleichem Ergebnis bleibt das Leerzeichen beim Wort davor. */
+	private static void put(Part[][] best, int from, int to, int rgb, double error, int codes, int space) {
+		int cost = codes + to - from;
+
+		for (int used = 0; used + cost <= space; used++) {
+			Part before = best[from][used];
+
+			if (before != null) {
+				Part old = best[to][used + cost];
+				double sum = before.error + error;
+
+				if (old == null || sum <= old.error) {
+					best[to][used + cost] = new Part(from, rgb, sum, before);
+				}
+			}
+		}
+	}
+
+	/** Sieht der andere Text gleich aus? Ohne genaue Farben zählt die nächste einfache. */
+	boolean same(Colored other, boolean exact) {
+		for (int i = 0; i < cells.size(); i++) {
+			int mine = cells.get(i).rgb == NONE ? 0xFFFFFF : cells.get(i).rgb;
+
+			if (cells.get(i).letter != ' ' && distance(exact ? mine : nearest(mine), other.cells.get(i).rgb) > 40) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	private static String color(int rgb, int style, String sign) {
@@ -211,6 +336,13 @@ final class Colored {
 		return -1;
 	}
 
+	private static double distance(int one, int other) {
+		double red = (other >> 16 & 255) - (one >> 16 & 255);
+		double green = (other >> 8 & 255) - (one >> 8 & 255);
+		double blue = (other & 255) - (one & 255);
+		return red * red * 0.3 + green * green * 0.59 + blue * blue * 0.11;
+	}
+
 	static int nearest(int rgb) {
 		if (rgb == NONE) {
 			return NONE;
@@ -220,10 +352,7 @@ final class Colored {
 		double least = Double.MAX_VALUE;
 
 		for (int color : ColorCodes.COLORS) {
-			double red = (color >> 16 & 255) - (rgb >> 16 & 255);
-			double green = (color >> 8 & 255) - (rgb >> 8 & 255);
-			double blue = (color & 255) - (rgb & 255);
-			double distance = red * red * 0.3 + green * green * 0.59 + blue * blue * 0.11;
+			double distance = distance(rgb, color);
 
 			if (distance < least) {
 				least = distance;
