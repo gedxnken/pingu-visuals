@@ -250,6 +250,8 @@ public final class StyleConfig {
 	public boolean hudCoords = false;
 	public boolean hudKeys = true;
 	public boolean askF3 = true;
+	/** Blendet den Knopf "Zähler" aus, den die FWM-Mod neben jedes /invsee malt. */
+	public boolean hideFwmCounter = true;
 	/** "Server List" im Esc-Menü. */
 	public boolean serverButton = true;
 	/** Knopf zum Verlassen rechts oben statt unten in der Mitte. */

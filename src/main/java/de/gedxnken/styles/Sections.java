@@ -34,7 +34,7 @@ final class Sections {
 			new Plan("Bild und Texturen", "image", "Texture Styles, Schrift, Filter, FPS", new String[][] {
 					{"Texturen und Sounds", "Texture Styles", "Sound Styles"},
 					{"Bild", "Bildfilter", "Schrift", "Stretched Res", "FPS-Boost"},
-					{"Störendes weg", "Kleines Feuer", "Kein Wackeln", "Keine Vignette"}}),
+					{"Störendes weg", "Kleines Feuer", "Kein Wackeln", "Keine Vignette", "Kein FWM-Zähler"}}),
 			new Plan("Anzeigen", "monitor", "FPS, Ping, Rüstung, Koordinaten", new String[][] {
 					{"Anordnen", "HUD verschieben"},
 					{"Im Kampf", "Rüstung", "Totems", "Combo", "Gegner", "Tasten und CPS"},

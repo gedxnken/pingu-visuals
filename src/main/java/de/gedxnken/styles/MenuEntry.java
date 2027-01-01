@@ -64,6 +64,7 @@ record MenuEntry(String category, String name, String description, String keywor
 			case "Bildfilter" -> "sun";
 			case "Kleines Feuer", "Aura" -> "flame";
 			case "Kein Wackeln" -> "sword";
+			case "Kein FWM-Zähler" -> "chest";
 			case "Keine Vignette", "Block-Leuchten" -> "frame";
 			case "Eigener Himmel" -> "moon";
 			case "Polarlichter" -> "aurora";
@@ -264,6 +265,8 @@ record MenuEntry(String category, String name, String description, String keywor
 				}, 100, 200, 1, "%", 133));
 		toggle(list, "Bild", "Kleines Feuer", "Flammen verdecken weniger, wenn du brennst", "low fire clean brennen", () -> c.lowFire,
 				v -> c.lowFire = v, tune("fire.size", "Absenkung", "Wie weit das Feuer nach unten rutscht", 20, 180));
+		toggle(list, "Bild", "Kein FWM-Zähler", "Versteckt den Knopf und die Liste der FWM-Mod beim /invsee", "fwm zähler counter invsee knopf weg",
+				() -> c.hideFwmCounter, v -> c.hideFwmCounter = v);
 		toggle(list, "Bild", "Kein Wackeln", "Kamera bleibt ruhig, wenn du Schaden nimmst", "hurt cam shake clean treffer",
 				() -> c.noShake, v -> c.noShake = v);
 		toggle(list, "Bild", "Keine Vignette", "Schaltet die dunklen Ecken am Bildschirmrand aus", "clean rand schatten",

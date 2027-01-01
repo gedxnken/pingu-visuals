@@ -15,6 +15,7 @@
     "ElytraFeatureRendererMixin",
     "EntityGuiElementRendererMixin",
     "EntityMixin",
+    "FwmCounterMixin",
     "FontStorageAccessor",
     "FontStorageMixin",
     "GameMenuScreenAccessor",

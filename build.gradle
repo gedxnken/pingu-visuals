@@ -2,7 +2,7 @@ plugins {
 	id 'fabric-loom' version '1.14-SNAPSHOT'
 }
 
-version = '2.41.1'
+version = '2.42.0'
 group = 'de.gedxnken.styles'
 base { archivesName = 'pingu-visuals-fabric-1.21.11' }
 
