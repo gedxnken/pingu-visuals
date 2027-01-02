@@ -298,6 +298,16 @@ public final class StyleConfig {
 	/** Farbcodes auch als &x mit genauen Farben, sonst nur &0 bis &f. */
 	public boolean exactCodes = true;
 	public int skyShape = 0;
+	/** Was über der Wand ist, siehe SkyWall.TOPS. */
+	public int skyTop = 0;
+	/** Freigestellte Bilder nur als Motiv zeigen. */
+	public boolean skyCut = true;
+	/** Hintergrund hinter dem Motiv, siehe SkyMotif.BACKDROPS. */
+	public int skyBack = 0;
+	public String skyOther = "";
+	public int skyCount = 1;
+	/** Blickrichtung zum Motiv wie im Spiel: 0 Süden, 90 Westen. */
+	public int skyTurn = 180;
 	public boolean pauseName = true;
 	/** Cosmetics mit anderen teilen, siehe Wardrobe. */
 	public boolean online = true;
@@ -539,6 +549,11 @@ public final class StyleConfig {
 		instance.recent = instance.recent == null ? new java.util.ArrayList<>() : instance.recent;
 		instance.renames = instance.renames == null ? new java.util.ArrayList<>() : instance.renames;
 		instance.sharedLook = instance.sharedLook == null ? "" : instance.sharedLook;
+		instance.skyTop = Math.floorMod(instance.skyTop, SkyWall.TOPS.length);
+		instance.skyBack = Math.floorMod(instance.skyBack, SkyMotif.BACKDROPS.length);
+		instance.skyCount = Math.max(1, Math.min(6, instance.skyCount));
+		instance.skyTurn = Math.floorMod(instance.skyTurn, 360);
+		instance.skyOther = instance.skyOther == null ? "" : instance.skyOther;
 		instance.skyShape = Math.floorMod(instance.skyShape, SkyWall.SHAPES.length);
 		instance.zoomFactor = Math.max(2, Math.min(10, instance.zoomFactor));
 

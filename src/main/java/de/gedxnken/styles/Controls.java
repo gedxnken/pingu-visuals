@@ -62,7 +62,7 @@ final class Controls {
 
 	static String fit(String text, int maxWidth) {
 		return font().getWidth(text) <= maxWidth ? text
-				: font().trimToWidth(text, maxWidth - font().getWidth("...")) + "...";
+				: font().trimToWidth(text, Math.max(0, maxWidth - font().getWidth("..."))) + "...";
 	}
 
 	/** Bricht an Leerzeichen um, damit nichts abgeschnitten wird. */

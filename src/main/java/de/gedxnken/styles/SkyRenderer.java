@@ -25,6 +25,8 @@ final class SkyRenderer {
 	static final Identifier TEXTURE = Identifier.of("gedxnkenstyles", "sky");
 	/** Dasselbe Bild ohne Verzerrung, für die Wand. TEXTURE bleibt für die Spiegelungen nötig. */
 	private static final Identifier WALL = Identifier.of("gedxnkenstyles", "sky_wall");
+	/** Was hinter dem Motiv oder über der Wand zu sehen ist. */
+	private static final Identifier BACKDROP = Identifier.of("gedxnkenstyles", "sky_backdrop");
 	static final String BUILT_IN = "nachthimmel.png";
 	private static final int SEGMENTS = 64;
 	private static final int ROWS = 32;
@@ -33,7 +35,16 @@ final class SkyRenderer {
 	private static boolean loaded;
 	private static RenderLayer layer;
 	private static RenderLayer wall;
+	private static RenderLayer back;
 	private static double aspect;
+	private static boolean cut;
+	private static boolean grounded;
+	private static boolean backdrop;
+	private static boolean topped;
+	/** Einstellungen, mit denen zuletzt geladen wurde, und die, die gerade gelten. */
+	private static String asked = "";
+	private static String seen = "";
+	private static long seenAt;
 
 	private SkyRenderer() {
 	}
@@ -58,37 +69,129 @@ final class SkyRenderer {
 		}
 	}
 
+	/** Ausgeschnittene Bilder haben hier eine Maske gleichen Namens. */
+	static Path mask(String file) {
+		return StyleConfig.SKIES.resolve("ausgeschnitten").resolve(file + ".png");
+	}
+
+	/** Ob von diesem Bild nur das Motiv zu sehen ist. */
+	static boolean cut(String file) {
+		return StyleConfig.get().skyCut && Files.exists(mask(file));
+	}
+
+	/** Alles, wovon die geladenen Bilder abhängen. */
+	private static String stamp() {
+		StyleConfig config = StyleConfig.get();
+		String stamp = config.skyFile + "|" + cut(config.skyFile) + "|" + config.skyBack + "|" + config.skyOther + "|" + config.skyTop + "|" + config.skyShape;
+		// Die Spiegelung am Boden enthält das Motiv fest an seinem Platz.
+		return config.reflections ? stamp + "|" + config.skyCount + "|" + config.skyTurn + "|" + config.tune("sky.size") + "|" + config.tune("sky.height") : stamp;
+	}
+
+	/** Lädt neu, sobald sich eine Einstellung geändert hat und der Regler kurz stillsteht. */
+	private static void follow() {
+		long now = System.currentTimeMillis();
+
+		if (now - seenAt < 250) {
+			return;
+		}
+
+		String stamp = stamp();
+
+		if (stamp.equals(seen) && !stamp.equals(asked)) {
+			reload();
+		}
+
+		seen = stamp;
+		seenAt = now;
+	}
+
+	static BufferedImage read(String name) throws IOException {
+		Path builtIn = StyleConfig.SKIES.resolve(BUILT_IN);
+
+		if (!Files.exists(builtIn)) {
+			ImageIO.write(SkyImage.nightSky(3072), "png", builtIn.toFile());
+		}
+
+		Path file = StyleConfig.SKIES.resolve(name);
+		BufferedImage image = ImageIO.read((!name.isEmpty() && Files.exists(file) ? file : builtIn).toFile());
+
+		if (image == null) {
+			throw new IOException("Kein lesbares Bild: " + name);
+		}
+
+		return image;
+	}
+
+	/** Panorama für hinter das Motiv; beim Minecraft-Himmel null. */
+	static BufferedImage backdrop(BufferedImage source, BufferedImage mask, int kind, String other) throws IOException {
+		return switch (kind) {
+			case SkyMotif.COLORS -> CutOut.rest(source, mask, 1024);
+			case SkyMotif.COLORS_AND_STARS -> CutOut.topped(CutOut.rest(source, mask, 1024), read(BUILT_IN), 2048);
+			case SkyMotif.VANILLA -> null;
+			case SkyMotif.OTHER -> SkyImage.toPanorama(read(other));
+			default -> read(BUILT_IN);
+		};
+	}
+
+	/** Alles, was für einen Himmel auf die Grafikkarte kommt; backdrop und wall können fehlen. */
+	private record Images(NativeImage panorama, NativeImage wall, NativeImage backdrop, double aspect, boolean cut, boolean grounded, boolean topped) {
+		void close() {
+			panorama.close();
+			wall.close();
+
+			if (backdrop != null) {
+				backdrop.close();
+			}
+		}
+	}
+
+	private static Images build(String name, boolean wanted) throws IOException {
+		StyleConfig config = StyleConfig.get();
+		BufferedImage source = read(name);
+		BufferedImage mask = wanted ? ImageIO.read(mask(name).toFile()) : null;
+		CutOut.Motif motif = mask == null ? null : CutOut.motif(source, mask);
+
+		if (motif != null) {
+			BufferedImage behind = backdrop(source, mask, config.skyBack, config.skyOther);
+			BufferedImage panorama = CutOut.limited(behind == null ? CutOut.rest(source, mask, 1024) : behind, 2048);
+			SkyMotif.bake(panorama, motif);
+			return new Images(toNative(panorama), toNative(motif.image()), behind == null ? null : toNative(behind), motif.aspect(), true, motif.grounded(), false);
+		}
+
+		BufferedImage panorama = SkyImage.toPanorama(source);
+		boolean stars = config.skyTop == 1 && wall(name);
+		BufferedImage night = stars ? read(BUILT_IN) : null;
+		return new Images(toNative(stars ? CutOut.topped(panorama, night, 2048) : panorama), toNative(SkyImage.flat(source)), stars ? toNative(night) : null,
+				(double) source.getWidth() / source.getHeight(), false, false, stars);
+	}
+
 	static void reload() {
 		String name = StyleConfig.get().skyFile;
+		String stamp = stamp();
+		boolean wanted = cut(name);
+		asked = stamp;
 		GedxnkenStyles.WORKER.execute(() -> {
 			try {
-				Path builtIn = StyleConfig.SKIES.resolve(BUILT_IN);
-
-				if (!Files.exists(builtIn)) {
-					ImageIO.write(SkyImage.nightSky(3072), "png", builtIn.toFile());
-				}
-
-				Path file = StyleConfig.SKIES.resolve(name);
-				BufferedImage source = ImageIO.read((Files.exists(file) ? file : builtIn).toFile());
-
-				if (source == null) {
-					throw new IOException("Kein lesbares Bild: " + name);
-				}
-
-				NativeImage image = toNative(SkyImage.toPanorama(source));
-				double ratio = (double) source.getWidth() / source.getHeight();
-				NativeImage flat = toNative(SkyImage.flat(source));
+				Images images = build(name, wanted);
 				GedxnkenStyles.onClientThread(() -> {
 					// Ein inzwischen gewähltes anderes Bild nicht überschreiben.
-					if (!name.equals(StyleConfig.get().skyFile)) {
-						image.close();
-						flat.close();
+					if (!stamp.equals(asked)) {
+						images.close();
 						return;
 					}
 
-					upload(TEXTURE, image);
-					upload(WALL, flat);
-					aspect = ratio;
+					upload(TEXTURE, images.panorama);
+					upload(WALL, images.wall);
+
+					if (images.backdrop != null) {
+						upload(BACKDROP, images.backdrop);
+					}
+
+					aspect = images.aspect;
+					cut = images.cut;
+					grounded = images.grounded;
+					backdrop = images.backdrop != null;
+					topped = images.topped;
 					loaded = true;
 				});
 			} catch (Exception | OutOfMemoryError e) {
@@ -136,9 +239,12 @@ final class SkyRenderer {
 			return;
 		}
 
+		follow();
+
 		if (layer == null) {
 			layer = Draw.background("sky", TEXTURE, true);
 			wall = Draw.background("sky_wall", WALL, false);
+			back = Draw.background("sky_backdrop", BACKDROP, true);
 		}
 
 		// Unter Wasser schimmert der Himmel nur durch das Blau.
@@ -146,8 +252,17 @@ final class SkyRenderer {
 		int light = 0x010101 * (int) (255 * Math.min(1, StyleConfig.get().tune("sky.strength")));
 		int color = StyleConfig.argb(alpha, light);
 
+		if (backdrop) {
+			Draw.paintTextured(back, mesh -> SkyMotif.sphere(mesh, color));
+		}
+
+		if (cut) {
+			Draw.paintTextured(wall, mesh -> SkyMotif.mesh(mesh, aspect, grounded, light, alpha));
+			return;
+		}
+
 		if (wall(StyleConfig.get().skyFile)) {
-			Draw.paintTextured(wall, mesh -> SkyWall.mesh(mesh, aspect, lift(), light, alpha));
+			Draw.paintTextured(wall, mesh -> SkyWall.mesh(mesh, aspect, lift(), topped, light, alpha));
 			return;
 		}
 

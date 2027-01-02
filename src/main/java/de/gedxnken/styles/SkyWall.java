@@ -5,6 +5,7 @@ package de.gedxnken.styles;
  * wie eine Zimmerdecke und blendet weich ein, so läuft nirgends etwas in einer Spitze zusammen.
  */
 final class SkyWall {
+	static final String[] TOPS = {"Bild", "Sternenhimmel"};
 	static final String[] SHAPES = {"Wie eine Wand", "Rundum (360°)"};
 	private static final double RADIUS = 25;
 	private static final int STEPS = 24;
@@ -20,31 +21,36 @@ final class SkyWall {
 		return Math.max(2, (int) Math.round(Math.PI / (1.8 * aspect)) * 2);
 	}
 
-	static void mesh(Mesh out, double aspect, double lift, int rgb, double alpha) {
+	static void mesh(Mesh out, double aspect, double lift, boolean stars, int rgb, double alpha) {
 		int copies = copies(aspect);
 		double high = 2 * Math.PI / copies / aspect;
 		double low = -0.17 * high + lift * high;
-		int color = StyleConfig.argb(alpha, rgb);
 
 		for (int copy = 0; copy < copies; copy++) {
 			for (int step = 0; step < STEPS; step++) {
 				for (int row = 0; row < ROWS; row++) {
-					wall(out, copy, copies, step, row, low, high, color);
-					wall(out, copy, copies, step, row + 1, low, high, color);
-					wall(out, copy, copies, step + 1, row + 1, low, high, color);
-					wall(out, copy, copies, step + 1, row, low, high, color);
+					wall(out, copy, copies, step, row, low, high, stars, rgb, alpha);
+					wall(out, copy, copies, step, row + 1, low, high, stars, rgb, alpha);
+					wall(out, copy, copies, step + 1, row + 1, low, high, stars, rgb, alpha);
+					wall(out, copy, copies, step + 1, row, low, high, stars, rgb, alpha);
 				}
 			}
 		}
 
-		cap(out, aspect, Math.atan(low + high), 1, rgb, alpha);
+		if (!stars) {
+			cap(out, aspect, Math.atan(low + high), 1, rgb, alpha);
+		}
+
 		cap(out, aspect, -Math.atan(low), -1, rgb, alpha);
 	}
 
-	private static void wall(Mesh out, int copy, int copies, int step, int row, double low, double high, int color) {
+	private static void wall(Mesh out, int copy, int copies, int step, int row, double low, double high, boolean stars, int rgb, double alpha) {
 		double across = (double) step / STEPS;
 		double angle = (copy + across) / copies * 2 * Math.PI - Math.PI / 2 - Math.PI / copies;
 		double v = (double) row / ROWS;
+		// Sollen oben Sterne sein, löst sich das Bild nach oben hin auf.
+		double fade = stars ? Math.min(1, v / 0.42) : 1;
+		int color = StyleConfig.argb(alpha * fade * fade * (3 - 2 * fade), rgb);
 		out.add((float) (Math.cos(angle) * RADIUS), (float) ((low + high * (1 - v)) * RADIUS), (float) (Math.sin(angle) * RADIUS), color,
 				(float) (copy % 2 == 0 ? across : 1 - across), (float) v);
 	}

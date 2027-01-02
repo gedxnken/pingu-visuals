@@ -273,9 +273,13 @@ record MenuEntry(String category, String name, String description, String keywor
 				() -> c.noVignette, v -> c.noVignette = v);
 
 		toggle(list, "Himmel", "Eigener Himmel", "Ein Bild statt des Minecraft-Himmels", "sky custom datei png jpg", () -> c.sky,
-				v -> c.sky = v, tune("sky.strength", "Helligkeit", "Wie hell das Bild ist", 20, 100),
+				v -> c.sky = v,
+				new MenuEntry("", "Motiv freistellen", "Schneidet den Hintergrund weg, dahinter kommen zum Beispiel Sterne", "ausschneiden hintergrund entfernen cutout motiv maske sternenhimmel", new Action(() -> "Öffnen", CutScreen::open)),
+				option("Nur das Motiv", "Zeigt das ausgeschnittene Motiv statt des ganzen Bildes", () -> c.skyCut, v -> c.skyCut = v),
+				tune("sky.strength", "Helligkeit", "Wie hell das Bild ist", 20, 100),
 				new MenuEntry("", "Form", "Wand für normale Bilder, rundum für 360°-Bilder", "panorama kugel spitze verzerrt wand", new Choice(SkyWall.SHAPES, () -> c.skyShape, v -> c.skyShape = v)),
 				tune("sky.height", "Höhe", "Schiebt das Bild an der Wand hoch oder runter", 50, 150),
+				new MenuEntry("", "Ganz oben", "Was über dem Bild ist, wenn es wie eine Wand steht", "sterne decke zenit oben", new Choice(SkyWall.TOPS, () -> c.skyTop, v -> c.skyTop = v)),
 				new MenuEntry("", "Bilder-Ordner", "Hier legst du eigene Bilder ab", "datei upload folder",
 						new Action(() -> "Öffnen", () -> Util.getOperatingSystem().open(StyleConfig.SKIES))));
 		toggle(list, "Himmel", "Polarlichter", "Ziehen langsam über den Himmel", "aurora nordlichter", () -> c.aurora,

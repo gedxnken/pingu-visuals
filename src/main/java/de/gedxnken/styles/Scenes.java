@@ -29,6 +29,8 @@ final class Scenes {
 	private static final int DAY_BOTTOM = 0x414A5C;
 	/** Fertig verkleinerte Bilder; ein leeres Bild heißt "wird geladen". */
 	private static final Map<String, BufferedImage> IMAGES = new ConcurrentHashMap<>();
+	/** Motive, die unten aus ihrem Bild ragen. */
+	private static final Map<String, Boolean> GROUNDED = new ConcurrentHashMap<>();
 	private static final BufferedImage LOADING = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
 
 	private static BufferedImage wingTexture;
@@ -132,7 +134,9 @@ final class Scenes {
 			case "butterfly" -> butterfly(out, variant, time);
 			case "reflections" -> reflections(out, time);
 			case "sky" -> {
-				if (SkyRenderer.wall(file)) {
+				if (SkyRenderer.cut(file)) {
+					motif(out, file, time);
+				} else if (SkyRenderer.wall(file)) {
 					wall(out, load("sky/" + file, () -> readSky(file)), time);
 				} else {
 					image(out, "sky/" + file, () -> readSky(file));
@@ -492,8 +496,53 @@ final class Scenes {
 		}
 
 		out.camera(68, -22 - 22 * Math.sin(time * 0.35), Math.sin(time * 0.22) * 50);
+		boolean stars = StyleConfig.get().skyTop == 1;
+
+		if (stars) {
+			BufferedImage night = load("sky/" + SkyRenderer.BUILT_IN, () -> readSky(SkyRenderer.BUILT_IN));
+
+			if (night != LOADING) {
+				out.texture(night);
+				out.sky(false, mesh -> SkyMotif.sphere(mesh, 0xFFFFFFFF));
+			}
+		}
+
 		out.texture(image);
-		out.sky(false, mesh -> SkyWall.mesh(mesh, (double) image.getWidth() / image.getHeight(), SkyRenderer.lift(), 0xFFFFFF, 1));
+		out.sky(false, mesh -> SkyWall.mesh(mesh, (double) image.getWidth() / image.getHeight(), SkyRenderer.lift(), stars, 0xFFFFFF, 1));
+		out.texture(null);
+	}
+
+	/** Freigestelltes Motiv vor seinem Hintergrund. */
+	private static void motif(Raster out, String file, double time) {
+		StyleConfig config = StyleConfig.get();
+		int kind = config.skyBack;
+		String other = config.skyOther;
+		BufferedImage back = kind == SkyMotif.VANILLA ? null : load("back/" + kind + "/" + (kind == SkyMotif.OTHER ? other : "") + "/" + file,
+				() -> SkyRenderer.backdrop(readSky(file), ImageIO.read(SkyRenderer.mask(file).toFile()), kind, other));
+		BufferedImage image = load("motif/" + file, () -> {
+			CutOut.Motif motif = CutOut.motif(readSky(file), ImageIO.read(SkyRenderer.mask(file).toFile()));
+
+			if (motif == null) {
+				return null;
+			}
+
+			GROUNDED.put(file, motif.grounded());
+			return motif.image();
+		});
+		boolean grounded = GROUNDED.getOrDefault(file, true);
+		out.clear(DAY_TOP, DAY_BOTTOM);
+		out.camera(78, -22, config.skyTurn - 180 + Math.sin(time * 0.3) * 14);
+
+		if (back != null && back != LOADING) {
+			out.texture(back);
+			out.sky(false, mesh -> SkyMotif.sphere(mesh, 0xFFFFFFFF));
+		}
+
+		if (image != LOADING) {
+			out.texture(image);
+			out.sky(false, mesh -> SkyMotif.mesh(mesh, (double) image.getWidth() / image.getHeight(), grounded, 0xFFFFFF, 1));
+		}
+
 		out.texture(null);
 	}
 
