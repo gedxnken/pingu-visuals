@@ -23,14 +23,11 @@ import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ServerInfo;
-import net.minecraft.text.Text;
 
 /** Merkt sich private Nachrichten je Server, nur auf diesem PC. */
 public final class Msgs {
 	static final int PER_PARTNER = 200;
 	static final int PARTNERS = 80;
-	private static final long LEFT_MS = 20_000;
-	private static final long SETTLE_MS = 3_000;
 	private static final Gson GSON = new Gson();
 	private static final Path FILE = StyleConfig.DIR.resolve("messages.json");
 	private static final DateTimeFormatter TODAY = DateTimeFormatter.ofPattern("HH:mm");
@@ -56,18 +53,12 @@ public final class Msgs {
 	record Parsed(String name, boolean out, String text) {
 	}
 
-	record Line(String partner, Message message) {
-	}
-
 	/** So liegt es in der Datei: Server, Name, Nachrichten. */
 	static final class Data {
 		Map<String, Map<String, List<Message>>> servers = new LinkedHashMap<>();
 	}
 
 	private static Data data;
-	private static String server;
-	private static long lastSeen;
-	private static long joined;
 
 	private Msgs() {
 	}
@@ -212,57 +203,8 @@ public final class Msgs {
 		}
 	}
 
-	/** Die letzten Nachrichten aus allen Gesprächen, die älteste zuerst. */
-	static List<Line> latest(String address, int count) {
-		List<Line> lines = new ArrayList<>();
-		data().servers.getOrDefault(address, Map.of()).forEach((partner, messages) -> messages.forEach(message -> lines.add(new Line(partner, message))));
-		lines.sort(Comparator.comparingLong(line -> line.message.time));
-		return lines.subList(Math.max(0, lines.size() - count), lines.size());
-	}
-
 	static String time(long time) {
 		LocalDateTime then = LocalDateTime.ofInstant(Instant.ofEpochMilli(time), ZoneId.systemDefault());
 		return then.format(then.toLocalDate().equals(LocalDateTime.now().toLocalDate()) ? TODAY : OLDER);
-	}
-
-	/**
-	 * Zeigt den Verlauf nach dem Beitreten einmal. Ein Wechsel zwischen den Servern eines Netzwerks zählt nicht, dabei ist die
-	 * Welt nur kurz weg.
-	 */
-	static void tick(MinecraftClient client) {
-		if (client.player == null || client.world == null) {
-			return;
-		}
-
-		String address = current();
-		long now = System.currentTimeMillis();
-
-		if (address != null && (!address.equals(server) || now - lastSeen > LEFT_MS)) {
-			joined = now;
-		}
-
-		server = address;
-		lastSeen = now;
-
-		if (joined > 0 && now - joined > SETTLE_MS) {
-			joined = 0;
-
-			if (address != null && StyleConfig.get().enabled && StyleConfig.get().msgHistory && StyleConfig.get().msgJoin > 0) {
-				report(address, StyleConfig.get().msgJoin).forEach(line -> client.player.sendMessage(Text.literal(line), false));
-			}
-		}
-	}
-
-	static List<String> report(String address, int count) {
-		List<Line> lines = latest(address, count);
-		List<String> result = new ArrayList<>();
-
-		if (!lines.isEmpty()) {
-			result.add("§b[Pingu] §7" + Lang.t("Deine letzten Nachrichten"));
-			lines.forEach(line -> result.add("§8" + time(line.message.time) + " " + (line.message.out ? "§7" + Lang.t("Du") + " §8-> §f" + line.partner : "§f" + line.partner + " §8-> §7" + Lang.t("Du"))
-					+ "§8: §7" + line.message.text.replace("§", "")));
-		}
-
-		return result;
 	}
 }

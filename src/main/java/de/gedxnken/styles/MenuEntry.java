@@ -417,7 +417,6 @@ record MenuEntry(String category, String name, String description, String keywor
 				option("Rot bei Gegnern", "Wird rot, wenn du jemanden treffen kannst", () -> c.crosshairTarget, v -> c.crosshairTarget = v),
 				option("Angriffs-Balken", "Zeigt darunter, wann der Schlag wieder voll ist", () -> c.crosshairCooldown, v -> c.crosshairCooldown = v));
 		toggle(list, "HUD", "MSG-Verlauf", "Merkt sich deine MSGs je Server", "msg nachrichten privat tell whisper history verlauf chat", () -> c.msgHistory, v -> c.msgHistory = v,
-				slider("Beim Beitreten", "So viele zeigt der Chat, wenn du auf den Server kommst", () -> c.msgJoin, v -> c.msgJoin = v, 0, 30, 1, "", 8),
 				new MenuEntry("", "Alle ansehen", "Nach Spielern sortiert, mit Suche", "", new Action(() -> "Öffnen", () -> MinecraftClient.getInstance().setScreen(new MsgScreen()))));
 		list.add(new MenuEntry("HUD", "Rename und Sign", "Bunte Item-Namen und Signaturen mit Übergängen", "farbcodes color codes farbe hex amboss schild verlauf gradient umbenennen signieren bold fett",
 				new Action(() -> "Öffnen", () -> MinecraftClient.getInstance().setScreen(new ColorCodes()))));

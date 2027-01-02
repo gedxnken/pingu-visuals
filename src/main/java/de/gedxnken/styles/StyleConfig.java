@@ -75,9 +75,8 @@ public final class StyleConfig {
 	public int totemPoseStyle = 0;
 	public boolean totemPoseSelf = false;
 
-	/** Private Nachrichten merken und so viele davon nach dem Beitreten zeigen. */
+	/** Private Nachrichten merken, zu sehen sind sie nur im eigenen Fenster. */
 	public boolean msgHistory = true;
-	public int msgJoin = 8;
 
 	/** Uhrzeit neben der Chatzeile unter der Maus. */
 	public boolean chatTimes = true;
@@ -567,7 +566,6 @@ public final class StyleConfig {
 		instance.crosshairGap = Math.max(0, Math.min(30, instance.crosshairGap));
 		instance.hitStrength = Math.max(1, Math.min(HitColor.LEVELS, instance.hitStrength));
 		instance.totemPoseStyle = Math.max(0, Math.min(TotemPose.POSES.length - 1, instance.totemPoseStyle));
-		instance.msgJoin = Math.max(0, Math.min(30, instance.msgJoin));
 
 		instance.colors.values().removeIf(value -> value == null || value != OWN_RAINBOW && value >>> 24 != 0);
 

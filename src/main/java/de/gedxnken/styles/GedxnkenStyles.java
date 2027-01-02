@@ -253,7 +253,6 @@ public final class GedxnkenStyles implements ClientModInitializer {
 
 	private void tick(MinecraftClient client) {
 		Keys.tick(client);
-		Msgs.tick(client);
 		HitColor.tick(client);
 		CleanFont.tick(client);
 
