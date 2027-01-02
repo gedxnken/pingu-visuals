@@ -416,8 +416,8 @@ record MenuEntry(String category, String name, String description, String keywor
 				option("Dunkler Rand", "Damit man es auch auf Schnee sieht", () -> c.crosshairEdge, v -> c.crosshairEdge = v),
 				option("Rot bei Gegnern", "Wird rot, wenn du jemanden treffen kannst", () -> c.crosshairTarget, v -> c.crosshairTarget = v),
 				option("Angriffs-Balken", "Zeigt darunter, wann der Schlag wieder voll ist", () -> c.crosshairCooldown, v -> c.crosshairCooldown = v));
-		toggle(list, "HUD", "MSG-Verlauf", "Merkt sich deine MSGs je Server", "msg nachrichten privat tell whisper history verlauf chat", () -> c.msgHistory, v -> c.msgHistory = v,
-				new MenuEntry("", "Alle ansehen", "Nach Spielern sortiert, mit Suche", "", new Action(() -> "Öffnen", () -> MinecraftClient.getInstance().setScreen(new MsgScreen()))));
+		list.add(new MenuEntry("HUD", "MSG-Verlauf", "Deine MSGs auf diesem Server, nach Spielern sortiert", "msg nachrichten privat tell whisper history verlauf chat",
+				new Action(() -> "Öffnen", () -> MinecraftClient.getInstance().setScreen(new MsgScreen()))));
 		list.add(new MenuEntry("HUD", "Rename und Sign", "Bunte Item-Namen und Signaturen mit Übergängen", "farbcodes color codes farbe hex amboss schild verlauf gradient umbenennen signieren bold fett",
 				new Action(() -> "Öffnen", () -> MinecraftClient.getInstance().setScreen(new ColorCodes()))));
 		toggle(list, "Kampf", "Ziel einfärben", "Färbt das Wesen, auf dem dein Fadenkreuz ist, komplett ein", "aim target crosshair highlight chams spieler mob tier crystal entity farbe", () -> c.aimTint,

@@ -80,6 +80,18 @@ final class MsgScreen extends Screen {
 		return top + PAD + 18;
 	}
 
+	private int listBottom() {
+		return bottom - PAD - 16;
+	}
+
+	private String keepLabel() {
+		return Lang.t(StyleConfig.get().msgHistory ? "Merken: an" : "Merken: aus");
+	}
+
+	private boolean overKeep() {
+		return over(left + PAD, listBottom() + 2, left + PAD + listWidth(), bottom - PAD + 2);
+	}
+
 	private int chatTop() {
 		return listTop();
 	}
@@ -166,6 +178,7 @@ final class MsgScreen extends Screen {
 		Theme.window(context, left, top, right, bottom);
 		Theme.write(context, textRenderer, Lang.t("Nachrichten"), left + PAD + 2, top + PAD + 2, Theme.text());
 		partners(context);
+		Theme.write(context, textRenderer, Controls.fit(keepLabel(), listWidth() - 4), left + PAD + 2, bottom - PAD - 9, overKeep() ? Theme.text() : StyleConfig.get().msgHistory ? Theme.muted() : 0xFFFFB04D);
 
 		if (partner == null) {
 			String text = Controls.fit(Lang.t("Noch keine MSGs auf diesem Server."), right - PAD - chatLeft());
@@ -199,21 +212,21 @@ final class MsgScreen extends Screen {
 		List<String> partners = Msgs.partners();
 		int x = left + PAD;
 		int end = x + listWidth();
-		int view = bottom - PAD - listTop();
+		int view = listBottom() - listTop();
 		listScroll = Math.max(0, Math.min(listScroll, partners.size() * ROW - view));
-		context.enableScissor(x, listTop(), end, bottom - PAD);
+		context.enableScissor(x, listTop(), end, listBottom());
 
 		for (int i = 0; i < partners.size(); i++) {
 			int y = listTop() + i * ROW - (int) listScroll;
 
-			if (y > bottom - PAD || y + ROW < listTop()) {
+			if (y > listBottom() || y + ROW < listTop()) {
 				continue;
 			}
 
 			String name = partners.get(i);
 			List<Msgs.Message> messages = Msgs.messages(name);
 			boolean active = name.equals(partner);
-			boolean hovered = over(x, Math.max(y, listTop()), end, Math.min(y + ROW - 2, bottom - PAD));
+			boolean hovered = over(x, Math.max(y, listTop()), end, Math.min(y + ROW - 2, listBottom()));
 			Theme.card(context, x, y, end, y + ROW - 2, active ? Theme.tile() : hovered ? Theme.cardHover() : Theme.card());
 			Theme.write(context, textRenderer, Controls.fit(name, listWidth() - 12), x + 6, y + 3, active ? Theme.accent() : Theme.text());
 
@@ -237,7 +250,7 @@ final class MsgScreen extends Screen {
 		for (Bubble bubble : bubbles) {
 			if (y < chatBottom() && y + bubble.height() > chatTop()) {
 				int x = bubble.out ? right - PAD - bubble.width : chatLeft();
-				Ui.rounded(context, x, y, x + bubble.width, y + bubble.height(), 6, bubble.out ? 0xFF000000 | Controls.mix(Theme.tile(), Theme.accent(), 0.28) : Theme.tile());
+				Ui.rounded(context, x, y, x + bubble.width, y + bubble.height(), 6, bubble.out ? 0xFF000000 | Controls.mix(Theme.look().back, Theme.accent(), 0.35) : Theme.tile());
 
 				for (int i = 0; i < bubble.lines.size(); i++) {
 					Theme.write(context, textRenderer, bubble.lines.get(i), x + 6, y + 4 + i * LINE, Theme.text());
@@ -266,11 +279,17 @@ final class MsgScreen extends Screen {
 			return true;
 		}
 
+		if (overKeep()) {
+			StyleConfig.get().msgHistory = !StyleConfig.get().msgHistory;
+			StyleConfig.get().save();
+			return true;
+		}
+
 		sure = false;
 		List<String> partners = Msgs.partners();
 		int index = (int) Math.floor((mouseY - listTop() + listScroll) / ROW);
 
-		if (over(left + PAD, listTop(), left + PAD + listWidth(), bottom - PAD) && index >= 0 && index < partners.size()) {
+		if (over(left + PAD, listTop(), left + PAD + listWidth(), listBottom()) && index >= 0 && index < partners.size()) {
 			select(partners.get(index));
 			return true;
 		}
@@ -316,6 +335,11 @@ final class MsgScreen extends Screen {
 		}
 
 		return super.keyPressed(input);
+	}
+
+	@Override
+	public void close() {
+		MinecraftClient.getInstance().setScreen(Board.menu());
 	}
 
 	@Override
