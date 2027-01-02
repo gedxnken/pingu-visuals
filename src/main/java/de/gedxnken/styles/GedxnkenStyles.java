@@ -255,6 +255,7 @@ public final class GedxnkenStyles implements ClientModInitializer {
 		Keys.tick(client);
 		HitColor.tick(client);
 		CleanFont.tick(client);
+		MarketSkin.tick();
 
 		if (client.player == null || client.world == null) {
 			Outline.clear();

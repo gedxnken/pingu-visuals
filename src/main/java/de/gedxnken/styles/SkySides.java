@@ -56,6 +56,55 @@ final class SkySides {
 		return sides;
 	}
 
+	/** Ob das Bild gerade am Himmel hängt. */
+	static boolean chosen(String file) {
+		return active() ? StyleConfig.get().skySides.contains(file) : StyleConfig.get().skyFile.equals(file);
+	}
+
+	/** Klick auf ein Bild im Menü: kommt dazu oder geht wieder weg. Ab dem zweiten hängt jedes auf einer eigenen Seite. */
+	static void toggle(String file) {
+		StyleConfig config = StyleConfig.get();
+		List<String> sides = config.skySides;
+
+		if (file.equals(SkyRenderer.BUILT_IN) || !active() && config.skyFile.equals(SkyRenderer.BUILT_IN)) {
+			config.skyFile = file;
+			config.skySided = false;
+			return;
+		}
+
+		if (chosen(file)) {
+			List<String> rest = active() ? sides.stream().filter(other -> !other.isEmpty() && !other.equals(file)).distinct().toList() : List.of();
+
+			if (!rest.isEmpty()) {
+				sides.replaceAll(other -> other.equals(file) ? "" : other);
+				config.skyFile = rest.get(0);
+				config.skySided = rest.size() > 1;
+			}
+
+			return;
+		}
+
+		if (!active() && !(sides.contains(config.skyFile) && sides.contains(file))) {
+			sides.replaceAll(other -> "");
+			sides.set(0, config.skyFile);
+		}
+
+		if (!sides.contains(file)) {
+			int free = sides.indexOf("");
+			sides.set(free < 0 ? COUNT - 1 : free, file);
+		}
+
+		// Das zuletzt angeklickte öffnet sich bei "Motiv freistellen".
+		config.skyFile = file;
+		config.skySided = true;
+	}
+
+	/** Die Seiten, auf denen das Bild zu sehen ist, zum Beispiel "Norden, Süden". */
+	static String where(String file) {
+		String[] shown = shown();
+		return java.util.stream.IntStream.range(0, COUNT).filter(i -> shown[i].equals(file)).mapToObj(i -> Lang.t(NAMES[i])).collect(java.util.stream.Collectors.joining(", "));
+	}
+
 	static Look load(String file, int most) throws IOException {
 		BufferedImage source = SkyRenderer.read(file);
 

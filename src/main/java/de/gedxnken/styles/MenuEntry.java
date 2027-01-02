@@ -65,6 +65,7 @@ record MenuEntry(String category, String name, String description, String keywor
 			case "Kleines Feuer", "Aura" -> "flame";
 			case "Kein Wackeln" -> "sword";
 			case "Kein FWM-Zähler" -> "chest";
+			case "Market-Design" -> "palette";
 			case "Keine Vignette", "Block-Leuchten" -> "frame";
 			case "Eigener Himmel" -> "moon";
 			case "Polarlichter" -> "aurora";
@@ -265,6 +266,8 @@ record MenuEntry(String category, String name, String description, String keywor
 				}, 100, 200, 1, "%", 133));
 		toggle(list, "Bild", "Kleines Feuer", "Flammen verdecken weniger, wenn du brennst", "low fire clean brennen", () -> c.lowFire,
 				v -> c.lowFire = v, tune("fire.size", "Absenkung", "Wie weit das Feuer nach unten rutscht", 20, 180));
+		toggle(list, "HUD", "Market-Design", "HugoSMP Market sieht aus wie dieses Menü, mit deinen Farben", "hugosmp market hud design glas rtp deals afk alarm skin", () -> c.marketSkin, v -> c.marketSkin = v,
+				option("Spiel-Schrift", "Normale Minecraft-Schrift statt der eigenen der Mod", () -> c.marketFont, v -> c.marketFont = v));
 		toggle(list, "Bild", "Kein FWM-Zähler", "Versteckt den Knopf und die Liste der FWM-Mod beim /invsee", "fwm zähler counter invsee knopf weg",
 				() -> c.hideFwmCounter, v -> c.hideFwmCounter = v);
 		toggle(list, "Bild", "Kein Wackeln", "Kamera bleibt ruhig, wenn du Schaden nimmst", "hurt cam shake clean treffer",

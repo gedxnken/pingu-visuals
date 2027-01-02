@@ -188,9 +188,8 @@ public final class PreviewScreen extends Fine {
 			}
 			case "sky" -> {
 				for (String file : SkyRenderer.files()) {
-					list.add(new Variant(file, file, () -> !SkySides.active() && config.skyFile.equals(file), () -> {
-						config.skyFile = file;
-						config.skySided = false;
+					list.add(new Variant(file, file, () -> SkySides.chosen(file), () -> {
+						SkySides.toggle(file);
 						SkyRenderer.reload();
 					}));
 				}
@@ -492,7 +491,7 @@ public final class PreviewScreen extends Fine {
 		int textX = left + PAD + 28;
 		int space = (toggle == null ? right - PAD : switchLeft() - 8) - textX;
 		int hovered = settingAt();
-		String help = entry.help();
+		String help = module.equals("sky") ? Lang.t("Klick mehrere Bilder an, dann bekommt jedes seine eigene Seite") : entry.help();
 
 		if (hovered >= 0) {
 			MenuEntry setting = entry.settings().get(hovered);
@@ -557,7 +556,7 @@ public final class PreviewScreen extends Fine {
 			}
 
 			if (variant.label() != null) {
-				String label = Controls.fit(Lang.t(variant.label()), tileWidth);
+				String label = Controls.fit(module.equals("sky") && SkySides.active() && selected ? SkySides.where(variant.file()) : Lang.t(variant.label()), tileWidth);
 				Theme.write(context, textRenderer, label, x + (tileWidth - textRenderer.getWidth(label)) / 2,
 						y + tileHeight + 4, selected ? Theme.text() : Theme.muted());
 			}
