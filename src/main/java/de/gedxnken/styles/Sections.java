@@ -36,7 +36,7 @@ final class Sections {
 					{"Bild", "Bildfilter", "Schrift", "Stretched Res", "FPS-Boost"},
 					{"Störendes weg", "Kleines Feuer", "Kein Wackeln", "Keine Vignette", "Kein FWM-Zähler"}}),
 			new Plan("Anzeigen", "monitor", "FPS, Ping, Rüstung, Koordinaten", new String[][] {
-					{"Anordnen", "HUD verschieben", "Market-Design"},
+					{"Anordnen", "HUD verschieben"},
 					{"Im Kampf", "Rüstung", "Totems", "Combo", "Gegner", "Tasten und CPS"},
 					{"Spiel und Server", "FPS", "Ping", "TPS", "Lag-Warnung", "Tag", "Uhrzeit"},
 					{"Position und F3", "Koordinaten", "Coords-Shuffler", "F3-Nachfrage"}}),

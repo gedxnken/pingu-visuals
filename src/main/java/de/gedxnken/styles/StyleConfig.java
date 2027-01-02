@@ -252,9 +252,6 @@ public final class StyleConfig {
 	public boolean askF3 = true;
 	/** Blendet den Knopf "Zähler" aus, den die FWM-Mod neben jedes /invsee malt. */
 	public boolean hideFwmCounter = true;
-	/** HugoSMP Market im Design des eigenen Menüs, siehe MarketSkin. */
-	public boolean marketSkin = true;
-	public boolean marketFont = false;
 	/** "Server List" im Esc-Menü. */
 	public boolean serverButton = true;
 	/** Knopf zum Verlassen rechts oben statt unten in der Mitte. */
