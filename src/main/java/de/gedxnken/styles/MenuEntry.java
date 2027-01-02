@@ -274,6 +274,7 @@ record MenuEntry(String category, String name, String description, String keywor
 
 		toggle(list, "Himmel", "Eigener Himmel", "Ein Bild statt des Minecraft-Himmels", "sky custom datei png jpg", () -> c.sky,
 				v -> c.sky = v,
+				new MenuEntry("", "Vier Seiten", "Eigene Bilder für Norden, Osten, Süden und Westen", "mehrere bilder himmelsrichtung norden süden osten westen sides multiple", new Action(() -> SkySides.active() ? "An" : "Öffnen", () -> SidesScreen.open())),
 				new MenuEntry("", "Motiv freistellen", "Schneidet den Hintergrund weg, dahinter kommen zum Beispiel Sterne", "ausschneiden hintergrund entfernen cutout motiv maske sternenhimmel", new Action(() -> "Öffnen", CutScreen::open)),
 				option("Nur das Motiv", "Zeigt das ausgeschnittene Motiv statt des ganzen Bildes", () -> c.skyCut, v -> c.skyCut = v),
 				tune("sky.strength", "Helligkeit", "Wie hell das Bild ist", 20, 100),

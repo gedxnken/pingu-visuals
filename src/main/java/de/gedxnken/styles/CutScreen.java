@@ -103,9 +103,12 @@ final class CutScreen extends Fine {
 
 	/** Öffnet das gerade gewählte Himmelsbild. */
 	static void open() {
+		open(StyleConfig.get().skyFile);
+	}
+
+	static void open(String file) {
 		MinecraftClient client = MinecraftClient.getInstance();
 		Screen parent = client.currentScreen;
-		String file = StyleConfig.get().skyFile;
 
 		if (file.equals(SkyRenderer.BUILT_IN)) {
 			GedxnkenStyles.message(Lang.t("Such zuerst ein eigenes Bild aus. Der Nachthimmel hat kein Motiv."));
@@ -587,7 +590,7 @@ final class CutScreen extends Fine {
 	}
 
 	/** Dunkler Boden, damit man den Horizont sieht. */
-	private static void ground(Mesh out) {
+	static void ground(Mesh out) {
 		for (int i = 0; i < 24; i++) {
 			double from = i * Math.PI / 12;
 			double to = (i + 1) * Math.PI / 12;

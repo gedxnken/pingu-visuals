@@ -188,8 +188,9 @@ public final class PreviewScreen extends Fine {
 			}
 			case "sky" -> {
 				for (String file : SkyRenderer.files()) {
-					list.add(new Variant(file, file, () -> config.skyFile.equals(file), () -> {
+					list.add(new Variant(file, file, () -> !SkySides.active() && config.skyFile.equals(file), () -> {
 						config.skyFile = file;
+						config.skySided = false;
 						SkyRenderer.reload();
 					}));
 				}

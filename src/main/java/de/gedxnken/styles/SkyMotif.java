@@ -24,39 +24,49 @@ final class SkyMotif {
 
 	private static Board[] boards(double aspect, boolean grounded) {
 		StyleConfig config = StyleConfig.get();
-		int count = config.skyCount;
-		double tall = Math.toRadians(Math.min(110, 50 * config.tune("sky.size")));
-		double high = Math.tan(tall / 2);
-		// Mehrere dürfen sich nicht überdecken, eines darf höchstens ein Drittel rundherum einnehmen.
-		double wide = Math.min(high * aspect, Math.tan(Math.toRadians(Math.min(130, 340.0 / count) / 2)));
-		high = wide / aspect;
-		// Was unten aus dem Bild ragt, steht hinter dem Horizont, der Rest schwebt darüber.
-		double tilt = Math.toRadians(grounded ? -7 : 12) + Math.atan(high) + Math.toRadians((config.tune("sky.height") - 1) * 110);
-		tilt = Math.max(-0.6, Math.min(Math.PI / 2, tilt));
-		Board[] boards = new Board[count];
+		Board[] boards = new Board[config.skyCount];
 
-		for (int i = 0; i < count; i++) {
-			double yaw = Math.toRadians(config.skyTurn) + i * 2 * Math.PI / count;
-			double sin = Math.sin(yaw);
-			double cos = Math.cos(yaw);
-			double up = Math.sin(tilt);
-			double flat = Math.cos(tilt);
-			boards[i] = new Board(new double[] {-sin * flat, up, cos * flat}, new double[] {-cos * wide, 0, -sin * wide},
-					new double[] {sin * up * high, flat * high, -cos * up * high});
+		for (int i = 0; i < boards.length; i++) {
+			// Mehrere dürfen sich nicht überdecken, eines darf höchstens ein Drittel rundherum einnehmen.
+			boards[i] = board(aspect, grounded, config.skyTurn + i * 360.0 / boards.length, Math.min(130, 340.0 / boards.length));
 		}
 
 		return boards;
 	}
 
-	static void mesh(Mesh out, double aspect, boolean grounded, int rgb, double alpha) {
-		int color = StyleConfig.argb(alpha, rgb);
+	/** yaw ist die Blickrichtung zur Mitte, widest die größte Breite, beides in Grad. */
+	private static Board board(double aspect, boolean grounded, double yaw, double widest) {
+		StyleConfig config = StyleConfig.get();
+		double tall = Math.toRadians(Math.min(110, 50 * config.tune("sky.size")));
+		double wide = Math.min(Math.tan(tall / 2) * aspect, Math.tan(Math.toRadians(widest / 2)));
+		double high = wide / aspect;
+		// Was unten aus dem Bild ragt, steht hinter dem Horizont, der Rest schwebt darüber.
+		double tilt = Math.toRadians(grounded ? -7 : 12) + Math.atan(high) + Math.toRadians((config.tune("sky.height") - 1) * 110);
+		tilt = Math.max(-0.6, Math.min(Math.PI / 2, tilt));
+		double sin = Math.sin(Math.toRadians(yaw));
+		double cos = Math.cos(Math.toRadians(yaw));
+		double up = Math.sin(tilt);
+		double flat = Math.cos(tilt);
+		return new Board(new double[] {-sin * flat, up, cos * flat}, new double[] {-cos * wide, 0, -sin * wide},
+				new double[] {sin * up * high, flat * high, -cos * up * high});
+	}
 
+	static void mesh(Mesh out, double aspect, boolean grounded, int rgb, double alpha) {
 		for (Board board : boards(aspect, grounded)) {
-			corner(out, board, -1, 1, color, 0, 0);
-			corner(out, board, -1, -1, color, 0, 1);
-			corner(out, board, 1, -1, color, 1, 1);
-			corner(out, board, 1, 1, color, 1, 0);
+			mesh(out, board, StyleConfig.argb(alpha, rgb));
 		}
+	}
+
+	/** Nur eines, genau in dieser Richtung. */
+	static void mesh(Mesh out, double aspect, boolean grounded, double yaw, double widest, int color) {
+		mesh(out, board(aspect, grounded, yaw, widest), color);
+	}
+
+	private static void mesh(Mesh out, Board board, int color) {
+		corner(out, board, -1, 1, color, 0, 0);
+		corner(out, board, -1, -1, color, 0, 1);
+		corner(out, board, 1, -1, color, 1, 1);
+		corner(out, board, 1, 1, color, 1, 0);
 	}
 
 	private static void corner(Mesh out, Board board, int x, int y, int color, float u, float v) {
@@ -86,33 +96,39 @@ final class SkyMotif {
 
 	/** Zeichnet das Motiv in ein Panorama, damit es sich auch am Boden spiegelt. */
 	static void bake(BufferedImage panorama, CutOut.Motif motif) {
+		for (Board board : boards(motif.aspect(), motif.grounded())) {
+			bake(panorama, motif.image(), board);
+		}
+	}
+
+	static void bake(BufferedImage panorama, CutOut.Motif motif, double yaw, double widest) {
+		bake(panorama, motif.image(), board(motif.aspect(), motif.grounded(), yaw, widest));
+	}
+
+	private static void bake(BufferedImage panorama, BufferedImage image, Board board) {
 		int width = panorama.getWidth();
 		int height = panorama.getHeight();
-		BufferedImage image = motif.image();
+		double wide = dot(board.right, board.right);
+		double high = dot(board.up, board.up);
 
-		for (Board board : boards(motif.aspect(), motif.grounded())) {
-			double wide = dot(board.right, board.right);
-			double high = dot(board.up, board.up);
+		for (int y = 0; y < height; y++) {
+			double tilt = (y + 0.5) / height * Math.PI;
 
-			for (int y = 0; y < height; y++) {
-				double tilt = (y + 0.5) / height * Math.PI;
+			for (int x = 0; x < width; x++) {
+				double around = (x + 0.5) / width * 2 * Math.PI;
+				double[] at = {Math.sin(tilt) * Math.cos(around), Math.cos(tilt), Math.sin(tilt) * Math.sin(around)};
+				double near = dot(at, board.front);
 
-				for (int x = 0; x < width; x++) {
-					double around = (x + 0.5) / width * 2 * Math.PI;
-					double[] at = {Math.sin(tilt) * Math.cos(around), Math.cos(tilt), Math.sin(tilt) * Math.sin(around)};
-					double near = dot(at, board.front);
+				if (near < 0.05) {
+					continue;
+				}
 
-					if (near < 0.05) {
-						continue;
-					}
+				double u = dot(at, board.right) / near / wide;
+				double v = dot(at, board.up) / near / high;
 
-					double u = dot(at, board.right) / near / wide;
-					double v = dot(at, board.up) / near / high;
-
-					if (Math.abs(u) < 1 && Math.abs(v) < 1) {
-						int pixel = image.getRGB((int) ((u + 1) / 2 * image.getWidth()), (int) ((1 - v) / 2 * image.getHeight()));
-						panorama.setRGB(x, y, 0xFF000000 | Controls.mix(panorama.getRGB(x, y), pixel, (pixel >>> 24) / 255.0));
-					}
+				if (Math.abs(u) < 1 && Math.abs(v) < 1) {
+					int pixel = image.getRGB((int) ((u + 1) / 2 * image.getWidth()), (int) ((1 - v) / 2 * image.getHeight()));
+					panorama.setRGB(x, y, 0xFF000000 | Controls.mix(panorama.getRGB(x, y), pixel, (pixel >>> 24) / 255.0));
 				}
 			}
 		}

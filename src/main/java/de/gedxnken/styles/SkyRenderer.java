@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
@@ -41,6 +42,9 @@ final class SkyRenderer {
 	private static boolean grounded;
 	private static boolean backdrop;
 	private static boolean topped;
+	private static final RenderLayer[] SIDES = new RenderLayer[SkySides.COUNT];
+	/** Je Himmelsrichtung, was dort hängt, oder null; leer, wenn es nur ein Bild gibt. */
+	private static Side[] sides = {};
 	/** Einstellungen, mit denen zuletzt geladen wurde, und die, die gerade gelten. */
 	private static String asked = "";
 	private static String seen = "";
@@ -82,6 +86,16 @@ final class SkyRenderer {
 	/** Alles, wovon die geladenen Bilder abhängen. */
 	private static String stamp() {
 		StyleConfig config = StyleConfig.get();
+		if (SkySides.active()) {
+			StringBuilder stamp = new StringBuilder("vier|" + config.skyBack + "|" + config.skyOther);
+
+			for (String file : SkySides.shown()) {
+				stamp.append('|').append(file).append('|').append(!file.isEmpty() && cut(file));
+			}
+
+			return config.reflections ? stamp + "|" + config.tune("sky.size") + "|" + config.tune("sky.height") : stamp.toString();
+		}
+
 		String stamp = config.skyFile + "|" + cut(config.skyFile) + "|" + config.skyBack + "|" + config.skyOther + "|" + config.skyTop + "|" + config.skyShape;
 		// Die Spiegelung am Boden enthält das Motiv fest an seinem Platz.
 		return config.reflections ? stamp + "|" + config.skyCount + "|" + config.skyTurn + "|" + config.tune("sky.size") + "|" + config.tune("sky.height") : stamp;
@@ -133,16 +147,63 @@ final class SkyRenderer {
 		};
 	}
 
+	/** image zählt die geladenen Bilder durch, mehrere Seiten können dasselbe zeigen. */
+	private record Side(int image, double aspect, boolean cut, boolean grounded) {
+	}
+
+	private static Identifier sideTexture(int image) {
+		return Identifier.of("gedxnkenstyles", "sky_side" + image);
+	}
+
 	/** Alles, was für einen Himmel auf die Grafikkarte kommt; backdrop und wall können fehlen. */
-	private record Images(NativeImage panorama, NativeImage wall, NativeImage backdrop, double aspect, boolean cut, boolean grounded, boolean topped) {
+	private record Images(NativeImage panorama, NativeImage wall, NativeImage backdrop, double aspect, boolean cut, boolean grounded, boolean topped,
+			List<NativeImage> pictures, Side[] sides) {
 		void close() {
 			panorama.close();
-			wall.close();
+			pictures.forEach(NativeImage::close);
+
+			if (wall != null) {
+				wall.close();
+			}
 
 			if (backdrop != null) {
 				backdrop.close();
 			}
 		}
+	}
+
+	private static Images four(String[] files) throws IOException {
+		StyleConfig config = StyleConfig.get();
+		List<String> names = Stream.of(files).filter(file -> !file.isEmpty()).distinct().toList();
+		List<SkySides.Look> looks = new ArrayList<>();
+
+		for (String name : names) {
+			looks.add(SkySides.load(name, 2048));
+		}
+
+		BufferedImage source = read(names.get(0));
+		BufferedImage mask = cut(names.get(0)) ? ImageIO.read(mask(names.get(0)).toFile()) : null;
+		BufferedImage behind = backdrop(source, mask, config.skyBack, config.skyOther);
+		BufferedImage panorama = CutOut.limited(behind == null ? CutOut.rest(source, mask, 1024) : behind, 2048);
+		Side[] result = new Side[files.length];
+
+		for (int i = 0; i < files.length; i++) {
+			int at = names.indexOf(files[i]);
+
+			if (at >= 0) {
+				SkySides.Look look = looks.get(at);
+				result[i] = new Side(at, look.motif().aspect(), look.cut(), look.motif().grounded());
+				SkySides.bake(panorama, look, i);
+			}
+		}
+
+		List<NativeImage> pictures = new ArrayList<>();
+
+		for (SkySides.Look look : looks) {
+			pictures.add(toNative(look.image()));
+		}
+
+		return new Images(toNative(panorama), null, behind == null ? null : toNative(behind), 1, false, false, false, pictures, result);
 	}
 
 	private static Images build(String name, boolean wanted) throws IOException {
@@ -155,24 +216,26 @@ final class SkyRenderer {
 			BufferedImage behind = backdrop(source, mask, config.skyBack, config.skyOther);
 			BufferedImage panorama = CutOut.limited(behind == null ? CutOut.rest(source, mask, 1024) : behind, 2048);
 			SkyMotif.bake(panorama, motif);
-			return new Images(toNative(panorama), toNative(motif.image()), behind == null ? null : toNative(behind), motif.aspect(), true, motif.grounded(), false);
+			return new Images(toNative(panorama), toNative(motif.image()), behind == null ? null : toNative(behind), motif.aspect(), true, motif.grounded(), false,
+					List.of(), new Side[0]);
 		}
 
 		BufferedImage panorama = SkyImage.toPanorama(source);
 		boolean stars = config.skyTop == 1 && wall(name);
 		BufferedImage night = stars ? read(BUILT_IN) : null;
 		return new Images(toNative(stars ? CutOut.topped(panorama, night, 2048) : panorama), toNative(SkyImage.flat(source)), stars ? toNative(night) : null,
-				(double) source.getWidth() / source.getHeight(), false, false, stars);
+				(double) source.getWidth() / source.getHeight(), false, false, stars, List.of(), new Side[0]);
 	}
 
 	static void reload() {
 		String name = StyleConfig.get().skyFile;
 		String stamp = stamp();
 		boolean wanted = cut(name);
+		String[] four = SkySides.active() ? SkySides.shown() : null;
 		asked = stamp;
 		GedxnkenStyles.WORKER.execute(() -> {
 			try {
-				Images images = build(name, wanted);
+				Images images = four == null ? build(name, wanted) : four(four);
 				GedxnkenStyles.onClientThread(() -> {
 					// Ein inzwischen gewähltes anderes Bild nicht überschreiben.
 					if (!stamp.equals(asked)) {
@@ -181,7 +244,14 @@ final class SkyRenderer {
 					}
 
 					upload(TEXTURE, images.panorama);
-					upload(WALL, images.wall);
+
+					if (images.wall != null) {
+						upload(WALL, images.wall);
+					}
+
+					for (int i = 0; i < images.pictures.size(); i++) {
+						upload(sideTexture(i), images.pictures.get(i));
+					}
 
 					if (images.backdrop != null) {
 						upload(BACKDROP, images.backdrop);
@@ -192,11 +262,12 @@ final class SkyRenderer {
 					grounded = images.grounded;
 					backdrop = images.backdrop != null;
 					topped = images.topped;
+					sides = images.sides;
 					loaded = true;
 				});
 			} catch (Exception | OutOfMemoryError e) {
 				GedxnkenStyles.LOGGER.warn("Himmel {} nicht geladen", name, e);
-				GedxnkenStyles.onClientThread(() -> GedxnkenStyles.message(Lang.t("Himmel") + " \"" + name + "\" " + Lang.t("konnte nicht geladen werden.")));
+				GedxnkenStyles.onClientThread(() -> GedxnkenStyles.message(Lang.t("Himmel") + " \"" + (four == null ? name : String.join(", ", four)) + "\" " + Lang.t("konnte nicht geladen werden.")));
 			}
 		});
 	}
@@ -254,6 +325,20 @@ final class SkyRenderer {
 
 		if (backdrop) {
 			Draw.paintTextured(back, mesh -> SkyMotif.sphere(mesh, color));
+		}
+
+		if (sides.length > 0) {
+			for (int i = 0; i < sides.length; i++) {
+				Side side = sides[i];
+
+				if (side != null) {
+					int direction = i;
+					SIDES[side.image] = SIDES[side.image] == null ? Draw.background("sky_side" + side.image, sideTexture(side.image), false) : SIDES[side.image];
+					Draw.paintTextured(SIDES[side.image], mesh -> SkySides.mesh(mesh, side.aspect, side.grounded, side.cut, direction, light, alpha));
+				}
+			}
+
+			return;
 		}
 
 		if (cut) {

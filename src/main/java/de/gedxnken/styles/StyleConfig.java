@@ -3,6 +3,7 @@ package de.gedxnken.styles;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.TreeMap;
@@ -227,7 +228,7 @@ public final class StyleConfig {
 	/** Skin für den eigenen Kopf und für die kleinen Figuren, siehe Skins. */
 	public String headSkin = "";
 	public String miniSkin = "";
-	public java.util.ArrayList<String> skinNames = new java.util.ArrayList<>();
+	public ArrayList<String> skinNames = new ArrayList<>();
 	public boolean minis = false;
 	public int miniModel = 0;
 	public int miniPlace = 0;
@@ -292,9 +293,9 @@ public final class StyleConfig {
 	/** Module mit Herz, in der Reihenfolge, in der man sie angeklickt hat. */
 	public java.util.LinkedHashSet<String> favorites = new java.util.LinkedHashSet<>();
 	/** Zuletzt angeklickte Module, das neueste zuerst. */
-	public java.util.ArrayList<String> recent = new java.util.ArrayList<>();
+	public ArrayList<String> recent = new ArrayList<>();
 	/** Gemerkte Texte aus dem Rename-Editor. */
-	public java.util.ArrayList<String> renames = new java.util.ArrayList<>();
+	public ArrayList<String> renames = new ArrayList<>();
 	/** Farbcodes auch als &x mit genauen Farben, sonst nur &0 bis &f. */
 	public boolean exactCodes = true;
 	public int skyShape = 0;
@@ -308,6 +309,11 @@ public final class StyleConfig {
 	public int skyCount = 1;
 	/** Blickrichtung zum Motiv wie im Spiel: 0 Süden, 90 Westen. */
 	public int skyTurn = 180;
+	/** Eigenes Bild je Himmelsrichtung, Reihenfolge wie in SkySides.NAMES. */
+	public boolean skySided = false;
+	public List<String> skySides = new ArrayList<>();
+	/** Freie Seiten bekommen eines der anderen Bilder. */
+	public boolean skyFill = true;
 	public boolean pauseName = true;
 	/** Cosmetics mit anderen teilen, siehe Wardrobe. */
 	public boolean online = true;
@@ -546,9 +552,17 @@ public final class StyleConfig {
 			instance.favorites = new java.util.LinkedHashSet<>();
 		}
 
-		instance.recent = instance.recent == null ? new java.util.ArrayList<>() : instance.recent;
-		instance.renames = instance.renames == null ? new java.util.ArrayList<>() : instance.renames;
+		instance.recent = instance.recent == null ? new ArrayList<>() : instance.recent;
+		instance.renames = instance.renames == null ? new ArrayList<>() : instance.renames;
 		instance.sharedLook = instance.sharedLook == null ? "" : instance.sharedLook;
+		List<String> sides = instance.skySides == null ? new ArrayList<>() : new ArrayList<>(instance.skySides);
+
+		while (sides.size() < SkySides.COUNT) {
+			sides.add("");
+		}
+
+		sides.replaceAll(file -> file == null ? "" : file);
+		instance.skySides = new ArrayList<>(sides.subList(0, SkySides.COUNT));
 		instance.skyTop = Math.floorMod(instance.skyTop, SkyWall.TOPS.length);
 		instance.skyBack = Math.floorMod(instance.skyBack, SkyMotif.BACKDROPS.length);
 		instance.skyCount = Math.max(1, Math.min(6, instance.skyCount));
@@ -570,7 +584,7 @@ public final class StyleConfig {
 		instance.headsPlace = Math.floorMod(instance.headsPlace, Heads.PLACES.length);
 		instance.headSkin = instance.headSkin == null ? "" : instance.headSkin;
 		instance.miniSkin = instance.miniSkin == null ? "" : instance.miniSkin;
-		instance.skinNames = instance.skinNames == null ? new java.util.ArrayList<>() : instance.skinNames;
+		instance.skinNames = instance.skinNames == null ? new ArrayList<>() : instance.skinNames;
 		instance.miniModel = Math.floorMod(instance.miniModel, Morphs.FIGURES.size() + 1);
 		instance.miniPlace = Math.floorMod(instance.miniPlace, Minis.PLACES.length);
 		instance.miniSide = Math.floorMod(instance.miniSide, Minis.SIDES.length);
